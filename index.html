@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#F6F7F3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=21">
 <title>小酱英语巩固训练</title>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2</small></div></div>
+  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2.1</small></div></div>
   <div class="top-actions"><button id="installBtn" class="btn ghost hidden">安装到桌面</button><button id="parentBtn" class="btn ghost">家长中心</button></div>
 </header>
 <main>
@@ -81,7 +81,20 @@
         <div class="actions"><button id="copyBtn" class="btn primary">复制课后总结</button><button id="clearResultsBtn" class="btn ghost">清空本组记录</button></div>
       </div>
       <div>
-        <h2>导入今晚的新题库</h2>
+
+        <div class="voice-settings">
+          <h2>题目朗读声音</h2>
+          <p>系统会优先选择设备上较自然的英文声音。也可以手动选择并试听。</p>
+          <label class="field-label" for="voiceSelect">英文声音</label>
+          <select id="voiceSelect"></select>
+          <div class="actions">
+            <button id="previewVoiceBtn" class="btn ghost">🔊 试听声音</button>
+            <button id="resetVoiceBtn" class="btn ghost">自动选择最佳声音</button>
+          </div>
+          <div id="voiceStatus" class="tip compact"></div>
+        </div>
+
+        <h2 class="section-gap">导入今晚的新题库</h2>
         <p>以后在 ChatGPT 里说“生成今晚 Pad 巩固题”，复制完整 JSON 粘贴到这里即可。</p>
         <textarea id="importBox" placeholder="在这里粘贴题库 JSON"></textarea>
         <div class="actions"><button id="importBtn" class="btn primary">导入今天训练</button><button id="restoreBtn" class="btn ghost">恢复示例题库</button></div>
@@ -92,5 +105,5 @@
   </div>
 </section>
 </main>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=21"></script>
 </body></html>

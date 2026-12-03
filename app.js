@@ -1,13 +1,95 @@
 const DEFAULT_DECK = {"version": 2, "id": "sample-2026-12-03", "title": "今晚巩固｜I like / I have / I want", "description": "8道语音题卡。先自己回答，卡住再点提示。", "skills": ["I like...", "I have...", "I want..."], "cards": [{"id": "q1", "title": "喜欢小猫", "scene": "🐱", "sceneText": "你很喜欢小猫。", "question": "What do you like?", "answer": "I like cats.", "accepted": ["I like cats."], "hints": ["I like ...", "I like c..."], "focus": "like"}, {"id": "q2", "title": "我有一本书", "scene": "📘", "sceneText": "这本书已经是你的。", "question": "What do you have?", "answer": "I have a book.", "accepted": ["I have a book."], "hints": ["I have ...", "I have a ..."], "focus": "have"}, {"id": "q3", "title": "想要一个球", "scene": "⚽", "sceneText": "商店里的球你还没有，你很想要。", "question": "What do you want?", "answer": "I want a ball.", "accepted": ["I want a ball."], "hints": ["I want ...", "I want a ..."], "focus": "want"}, {"id": "q4", "title": "我有一个苹果", "scene": "🍎", "sceneText": "苹果已经在你手里。", "question": "What do you have?", "answer": "I have an apple.", "accepted": ["I have an apple."], "hints": ["I have ...", "I have an ..."], "focus": "have"}, {"id": "q5", "title": "喜欢小狗", "scene": "🐶", "sceneText": "你很喜欢小狗。", "question": "What do you like?", "answer": "I like dogs.", "accepted": ["I like dogs."], "hints": ["I like ...", "I like d..."], "focus": "like"}, {"id": "q6", "title": "想要小熊", "scene": "🧸", "sceneText": "玩具店里有一只小熊，你很想要。", "question": "What do you want?", "answer": "I want a teddy bear.", "accepted": ["I want a teddy bear."], "hints": ["I want ...", "I want a ..."], "focus": "want"}, {"id": "q7", "title": "礼貌回应", "scene": "🎁", "sceneText": "老师把东西递给你。", "question": "Here you are.", "answer": "Thank you.", "accepted": ["Thank you.", "Thanks."], "hints": ["Thank ...", "Thank y..."], "focus": "polite"}, {"id": "q8", "title": "最后挑战", "scene": "📖", "sceneText": "不看中文提示，听问题直接回答。", "question": "What do you have?", "answer": "I have a book.", "accepted": ["I have a book."], "hints": ["I have ...", "I have a ..."], "focus": "have"}]};
+
 const $=s=>document.querySelector(s);
 let deck=JSON.parse(localStorage.getItem("xj_v2_deck")||"null")||DEFAULT_DECK;
-let idx=0, listening=false, recognition=null, transcript="", hintCount=0, revealed=false;
+let idx=0, listening=false, recognition=null, recognitionActive=false, stoppingForJudge=false;
+let transcript="", finalTranscript="", interimTranscript="", hintCount=0, revealed=false;
+let gotAudio=false, gotSpeech=false, judgeTimer=null;
 let results=JSON.parse(localStorage.getItem("xj_v2_results")||"{}"), deferredInstall=null;
+
+let speechVoices=[];
+let selectedVoiceName=localStorage.getItem("xj_voice_name")||"";
+let activeAudio=null;
 
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$('#'+id).classList.add('active');window.scrollTo(0,0)}
 function clean(s){return (s||'').toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim()}
 function tokens(s){return clean(s).split(' ').filter(Boolean)}
-function speak(text,rate=.76){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;speechSynthesis.speak(u)}
+
+function voiceScore(v){
+  const n=(v.name||'').toLowerCase(), l=(v.lang||'').toLowerCase();
+  if(!l.startsWith('en'))return -999;
+  let s=0;
+  if(l==='en-us')s+=35; else if(l.startsWith('en-us'))s+=32; else if(l.startsWith('en-gb'))s+=24; else s+=14;
+  if(/natural|premium|enhanced|neural/.test(n))s+=120;
+  if(/google/.test(n))s+=85;
+  if(/microsoft/.test(n))s+=70;
+  if(/aria|jenny|ava|sonia|samantha|serena|allison|susan|karen|moira|victoria/.test(n))s+=55;
+  if(/female|woman/.test(n))s+=15;
+  if(v.default)s+=8;
+  return s;
+}
+function bestEnglishVoice(){
+  const english=speechVoices.filter(v=>(v.lang||'').toLowerCase().startsWith('en'));
+  if(!english.length)return null;
+  if(selectedVoiceName){
+    const saved=english.find(v=>v.name===selectedVoiceName);
+    if(saved)return saved;
+  }
+  return [...english].sort((a,b)=>voiceScore(b)-voiceScore(a))[0]||english[0];
+}
+function loadVoices(){
+  if(!('speechSynthesis' in window))return;
+  speechVoices=window.speechSynthesis.getVoices()||[];
+  const sel=$('#voiceSelect');
+  if(sel){
+    const english=speechVoices.filter(v=>(v.lang||'').toLowerCase().startsWith('en'));
+    sel.innerHTML='';
+    if(!english.length){
+      sel.innerHTML='<option>当前设备暂未返回英文声音</option>';
+      sel.disabled=true;
+    }else{
+      sel.disabled=false;
+      const best=bestEnglishVoice();
+      english.sort((a,b)=>voiceScore(b)-voiceScore(a)).forEach(v=>{
+        const o=document.createElement('option');
+        o.value=v.name;
+        o.textContent=`${v.name} (${v.lang})${v===best?' · 推荐':''}`;
+        sel.appendChild(o);
+      });
+      if(best)sel.value=best.name;
+    }
+  }
+  updateVoiceStatus();
+}
+function updateVoiceStatus(){
+  const el=$('#voiceStatus'); if(!el)return;
+  const v=bestEnglishVoice();
+  el.textContent=v?`当前使用：${v.name}（${v.lang}）`:'当前设备没有返回可选英文声音，将使用系统默认声音。';
+}
+function stopAudio(){
+  try{window.speechSynthesis?.cancel()}catch(e){}
+  try{if(activeAudio){activeAudio.pause();activeAudio.currentTime=0}}catch(e){}
+  activeAudio=null;
+}
+function speak(text,rate=.9,audioUrl=""){
+  stopAudio();
+  if(audioUrl){
+    activeAudio=new Audio(audioUrl);
+    activeAudio.play().catch(()=>speak(text,rate,""));
+    return;
+  }
+  if(!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(text);
+  const v=bestEnglishVoice();
+  if(v){u.voice=v;u.lang=v.lang||'en-US'}else u.lang='en-US';
+  u.rate=rate;
+  u.pitch=1.0;
+  u.volume=1;
+  window.speechSynthesis.speak(u);
+}
+function playQuestion(c){speak(c.question,.9,c.questionAudio||"")}
+function playAnswer(c){speak(c.answer,.82,c.answerAudio||"")}
+
 function resultKey(card){return `${deck.id||'deck'}:${card.id}`}
 function saveResults(){localStorage.setItem('xj_v2_results',JSON.stringify(results))}
 function initHome(){
@@ -18,8 +100,15 @@ function initHome(){
 function steps(){
   $('#steps').innerHTML=deck.cards.map((c,i)=>{const r=results[resultKey(c)];return `<div class="step ${i===idx?'active':''} ${r?'done':''}">${r?'✓':'○'} ${c.title}</div>`}).join('')
 }
+function resetRecognitionState(){
+  try{if(recognitionActive&&recognition)recognition.abort()}catch(e){}
+  clearTimeout(judgeTimer);
+  recognition=null; recognitionActive=false; listening=false; stoppingForJudge=false;
+  transcript=''; finalTranscript=''; interimTranscript=''; gotAudio=false; gotSpeech=false;
+}
 function resetCardUI(){
-  transcript=''; hintCount=0; revealed=false; listening=false;
+  resetRecognitionState(); hintCount=0; revealed=false;
+  $('#voiceBtn').disabled=false;
   $('#voiceBtn').textContent='🎤 开始回答'; $('#voiceBtn').classList.remove('good');
   ['heard','feedback','hint','answerBox'].forEach(id=>$('#'+id).classList.add('hidden'));
 }
@@ -35,8 +124,9 @@ function render(autoSpeak=true){
   $('#prevBtn').disabled=idx===0;
   $('#nextBtn').textContent=idx===deck.cards.length-1?'完成训练':'下一题';
   steps(); view('lesson');
-  if(autoSpeak)setTimeout(()=>speak(c.question,.78),250);
+  if(autoSpeak)setTimeout(()=>playQuestion(c),350);
 }
+
 function levenshtein(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},()=>Array(n+1).fill(0));for(let i=0;i<=m;i++)d[i][0]=i;for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
 function similarity(a,b){a=clean(a);b=clean(b);if(!a&&!b)return 1;return 1-levenshtein(a,b)/Math.max(a.length,b.length,1)}
 function articleOnlyMiss(got,expected){const g=tokens(got).filter(x=>!['a','an','the'].includes(x));const e=tokens(expected).filter(x=>!['a','an','the'].includes(x));return g.join(' ')==e.join(' ') && clean(got)!==clean(expected)}
@@ -48,7 +138,12 @@ function evaluate(got,c){
   const exact=accepted.some(a=>clean(got)===clean(a));
   if(exact)return {level:'correct',title:'✓ 说对啦',msg:`很好，就是 ${c.answer}`};
   const best=accepted.map(a=>({a,score:similarity(got,a)})).sort((x,y)=>y.score-x.score)[0];
-  if(!clean(got))return {level:'wrong',title:'没有听清',msg:'可以再说一次。说完以后再点“说完并判断”。'};
+  if(!clean(got)){
+    let msg='可以再说一次。';
+    if(!gotAudio)msg='网页没有确认麦克风开始采集。请先检查浏览器麦克风权限，或换 Chrome 测试。';
+    else if(!gotSpeech)msg='麦克风已经启动，但语音识别服务没有返回英文内容。可以再试一次，或换 Chrome 测试。';
+    return {level:'wrong',title:'没有识别到回答',msg};
+  }
   if(articleOnlyMiss(got,best.a))return {level:'close',title:'很接近',msg:`句型和主要单词都对了。再注意小词 ${tokens(best.a).find(x=>['a','an','the'].includes(x))||'a/an'}。`};
   if(pluralOnlyMiss(got,best.a))return {level:'close',title:'很接近',msg:'主要意思对了，再注意单复数。听一遍标准答案再试一次。'};
   const ef=frame(best.a),gf=frame(got);
@@ -63,38 +158,137 @@ function record(c,ev){
   results[key]={title:c.title,question:c.question,answer:c.answer,transcript,attempts:(old.attempts||0)+1,outcome:ev.level,hints:Math.max(old.hints||0,hintCount),revealed:old.revealed||revealed,updated:new Date().toISOString()};
   saveResults(); steps();
 }
-function finishAndJudge(){
-  const c=deck.cards[idx];
-  try{recognition&&recognition.stop()}catch(e){}
-  listening=false; $('#voiceBtn').textContent='🎤 再回答一次';
-  const ev=evaluate(transcript,c); record(c,ev);
+function showHeard(text,cls=''){
+  const h=$('#heard');
+  h.className='heard'+(cls?' '+cls:'');
+  h.textContent=text;
+  h.classList.remove('hidden');
+}
+
+function judgeNow(){
+  if(!stoppingForJudge)return;
+  stoppingForJudge=false;
+  clearTimeout(judgeTimer);
+  listening=false; recognitionActive=false;
+  $('#voiceBtn').disabled=false;
+  $('#voiceBtn').textContent='🎤 再回答一次';
+  $('#voiceBtn').classList.remove('good');
+  transcript=(finalTranscript+' '+interimTranscript).replace(/\s+/g,' ').trim();
+  const c=deck.cards[idx], ev=evaluate(transcript,c);
+  if(transcript)showHeard('我听到：'+transcript,'speech');
+  record(c,ev);
   $('#feedback').className=`feedback ${ev.level==='correct'?'good':ev.level==='close'?'close':'wrong'}`;
   $('#feedback').innerHTML=`<strong>${ev.title}</strong>${ev.msg}`;
   $('#feedback').classList.remove('hidden');
-  if(ev.level==='correct')speak('Great job!',.82);
+  if(ev.level==='correct')speak('Great job!',.92);
+}
+function stopAndJudge(){
+  if(stoppingForJudge)return;
+  stoppingForJudge=true;
+  $('#voiceBtn').disabled=true;
+  showHeard('正在整理刚才的回答，请稍等一下……','processing');
+
+  if(recognition && recognitionActive){
+    try{
+      recognition.stop();
+      judgeTimer=setTimeout(judgeNow,1800);
+    }catch(e){
+      setTimeout(judgeNow,180);
+    }
+  }else{
+    setTimeout(judgeNow,180);
+  }
+}
+function friendlyRecognitionError(code){
+  const map={
+    'not-allowed':'没有麦克风权限。请在浏览器网站权限里允许麦克风。',
+    'service-not-allowed':'浏览器没有允许语音识别服务。',
+    'audio-capture':'没有检测到可用麦克风。',
+    'network':'语音识别网络服务连接失败，可以检查网络或换 Chrome。',
+    'no-speech':'暂时没有检测到清楚的英文语音。',
+    'aborted':'语音识别已停止。'
+  };
+  return map[code]||`语音识别出现问题：${code}`;
 }
 function startVoice(){
-  if(listening){finishAndJudge();return}
+  if(listening){stopAndJudge();return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){$('#feedback').className='feedback wrong';$('#feedback').innerHTML='<strong>当前浏览器不支持语音识别</strong>建议换 Chrome 再试。';$('#feedback').classList.remove('hidden');return}
-  transcript=''; listening=true;
+  if(!SR){
+    $('#feedback').className='feedback wrong';
+    $('#feedback').innerHTML='<strong>当前浏览器不支持语音识别</strong>这个训练功能建议用最新版 Chrome 打开。';
+    $('#feedback').classList.remove('hidden');
+    return;
+  }
+
+  stopAudio();
+  transcript=''; finalTranscript=''; interimTranscript=''; gotAudio=false; gotSpeech=false;
+  listening=true; stoppingForJudge=false;
   $('#feedback').classList.add('hidden');
-  $('#heard').textContent='🎤 正在听……说完后点“说完并判断”';$('#heard').classList.remove('hidden');
-  $('#voiceBtn').textContent='✅ 说完并判断';$('#voiceBtn').classList.add('good');
+  $('#voiceBtn').disabled=false;
+  $('#voiceBtn').textContent='✅ 说完并判断'; $('#voiceBtn').classList.add('good');
+  showHeard('正在启动麦克风……','listening');
+
   try{
-    recognition=new SR(); recognition.lang='en-US'; recognition.continuous=true; recognition.interimResults=true;
-    let final='';
-    recognition.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const s=e.results[i][0].transcript;e.results[i].isFinal?final+=s+' ':live+=s+' '}transcript=(final+live).trim();$('#heard').textContent='我听到：'+(transcript||'……')};
-    recognition.onerror=e=>{$('#heard').textContent='语音识别暂时没有听清，可以再试一次。'};
-    recognition.onend=()=>{if(listening){try{recognition.start()}catch(e){}}};
+    recognition=new SR();
+    recognition.lang='en-US';
+    recognition.continuous=true;
+    recognition.interimResults=true;
+    recognition.maxAlternatives=3;
+
+    recognition.onstart=()=>{
+      recognitionActive=true;
+      showHeard('麦克风已启动，可以开始说英语。说完后点“说完并判断”。','listening');
+    };
+    recognition.onaudiostart=()=>{
+      gotAudio=true;
+      showHeard('麦克风正在听……','listening');
+    };
+    recognition.onspeechstart=()=>{
+      gotSpeech=true;
+      showHeard('听到你开始说话了……','speech');
+    };
+    recognition.onresult=e=>{
+      let live='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const s=e.results[i][0].transcript;
+        if(e.results[i].isFinal)finalTranscript+=s+' ';
+        else live+=s+' ';
+      }
+      interimTranscript=live.trim();
+      transcript=(finalTranscript+' '+interimTranscript).replace(/\s+/g,' ').trim();
+      showHeard('我听到：'+(transcript||'……'),'speech');
+    };
+    recognition.onerror=e=>{
+      if(e.error!=='aborted'){
+        showHeard(friendlyRecognitionError(e.error), e.error==='no-speech'?'listening':'processing');
+      }
+    };
+    recognition.onend=()=>{
+      recognitionActive=false;
+      // stop() 后最后的 result 往往会在 end 前后才到，稍等再评分。
+      if(stoppingForJudge){
+        clearTimeout(judgeTimer);
+        judgeTimer=setTimeout(judgeNow,260);
+      }else if(listening){
+        // 某些移动浏览器会自己结束识别。保留已识别文本，让用户仍可点“说完并判断”。
+        showHeard(
+          transcript?`我听到：${transcript}。现在点“说完并判断”。`:'识别服务暂时停止了。可以点“说完并判断”查看结果，或重新回答。',
+          transcript?'speech':'processing'
+        );
+      }
+    };
     recognition.start();
-  }catch(e){listening=false;$('#voiceBtn').textContent='🎤 开始回答'}
+  }catch(e){
+    listening=false; recognitionActive=false;
+    $('#voiceBtn').textContent='🎤 开始回答'; $('#voiceBtn').classList.remove('good');
+    showHeard('麦克风启动失败。请检查浏览器麦克风权限，建议用 Chrome 测试。','processing');
+  }
 }
-function showHint(){const c=deck.cards[idx],hs=c.hints||[];hintCount=Math.min(hs.length, hintCount+1);const text=hs[Math.max(0,hintCount-1)]||'先听一遍问题，再想想。';$('#hintLabel').textContent=`提示 ${Math.max(1,hintCount)} / ${Math.max(1,hs.length)}`;$('#hintText').textContent=text;$('#hint').classList.remove('hidden');if(/[A-Za-z]/.test(text))speak(text,.68)}
-function showAnswer(){const c=deck.cards[idx];revealed=true;$('#answerBox').classList.remove('hidden');speak(c.answer,.66);const key=resultKey(c),old=results[key]||{attempts:0};results[key]={...old,title:c.title,question:c.question,answer:c.answer,revealed:true,hints:Math.max(old.hints||0,hintCount),updated:new Date().toISOString()};saveResults()}
+function showHint(){const c=deck.cards[idx],hs=c.hints||[];hintCount=Math.min(hs.length, hintCount+1);const text=hs[Math.max(0,hintCount-1)]||'先听一遍问题，再想想。';$('#hintLabel').textContent=`提示 ${Math.max(1,hintCount)} / ${Math.max(1,hs.length)}`;$('#hintText').textContent=text;$('#hint').classList.remove('hidden');if(/[A-Za-z]/.test(text))speak(text,.82)}
+function showAnswer(){const c=deck.cards[idx];revealed=true;$('#answerBox').classList.remove('hidden');playAnswer(c);const key=resultKey(c),old=results[key]||{attempts:0};results[key]={...old,title:c.title,question:c.question,answer:c.answer,revealed:true,hints:Math.max(old.hints||0,hintCount),updated:new Date().toISOString()};saveResults()}
 function statusText(r){if(!r)return '未作答';if(r.revealed)return r.outcome==='correct'?'看答案后答对':'看过答案';return r.outcome==='correct'?'独立正确':r.outcome==='close'?'接近':'需继续练'}
 function parent(){
-  view('parent');
+  view('parent'); loadVoices();
   const rows=deck.cards.map(c=>{const r=results[resultKey(c)];return `<tr><td><b>${c.title}</b><div class="muted">${c.answer}</div></td><td>${statusText(r)}</td><td>${r?.transcript||'—'}</td></tr>`}).join('');
   $('#rows').innerHTML=rows||'<tr><td colspan="3">还没有训练记录。</td></tr>';
 }
@@ -107,19 +301,42 @@ function validateDeck(o){return o&&Array.isArray(o.cards)&&o.cards.length>0&&o.c
 function convertOld(o){if(o?.evening?.tasks){return {version:2,id:'import-'+Date.now(),title:o.evening.title||'今晚巩固',description:'从旧课程格式自动转换',skills:[],cards:o.evening.tasks.map((t,i)=>({id:t.id||'q'+(i+1),title:t.title||`第${i+1}题`,scene:t.scene||(t.items?.[0]?.e)||'💬',sceneText:/[一-龥]/.test(t.prompt||'')?t.prompt:'',question:/[一-龥]/.test(t.prompt||'')?(t.question||'Please answer in English.'):(t.prompt||'Please answer.'),answer:t.target||(t.frame?`${t.frame} ${t.items?.[0]?.a||''} ${t.items?.[0]?.w||''}`.replace(/\s+/g,' ').trim()+'.':''),accepted:t.target?[t.target]:[],hints:t.hints||[],focus:t.skill||''})).filter(c=>c.answer)}}return null}
 
 $('#startBtn').onclick=()=>{idx=0;render(true)};
-$('#questionAudioBtn').onclick=()=>speak(deck.cards[idx].question,.78);
-$('#answerAudioBtn').onclick=()=>speak(deck.cards[idx].answer,.66);
+$('#questionAudioBtn').onclick=()=>playQuestion(deck.cards[idx]);
+$('#answerAudioBtn').onclick=()=>playAnswer(deck.cards[idx]);
 $('#voiceBtn').onclick=startVoice;
 $('#hintBtn').onclick=showHint;
 $('#answerBtn').onclick=showAnswer;
 $('#prevBtn').onclick=()=>{if(idx>0){idx--;render(false)}};
 $('#nextBtn').onclick=()=>{if(idx<deck.cards.length-1){idx++;render(true)}else parent()};
 $('#parentBtn').onclick=parent;$('#homeBtn').onclick=()=>{initHome();view('home')};
+
+$('#voiceSelect').onchange=e=>{
+  selectedVoiceName=e.target.value;
+  localStorage.setItem('xj_voice_name',selectedVoiceName);
+  updateVoiceStatus();
+  speak('What do you have?',.9);
+};
+$('#previewVoiceBtn').onclick=()=>speak('Good evening, Xiao Jiang. What do you have?',.9);
+$('#resetVoiceBtn').onclick=()=>{
+  selectedVoiceName='';
+  localStorage.removeItem('xj_voice_name');
+  loadVoices();
+  speak('Hello, Xiao Jiang.',.9);
+};
+
 $('#copyBtn').onclick=async()=>{const t=makeSummary();try{await navigator.clipboard.writeText(t);alert('课后总结已复制，回到 ChatGPT 粘贴即可。')}catch(e){prompt('请复制下面内容',t)}};
 $('#clearResultsBtn').onclick=()=>{if(confirm('只清空当前这组题的训练记录吗？')){deck.cards.forEach(c=>delete results[resultKey(c)]);saveResults();parent()}};
 $('#importBtn').onclick=()=>{try{let o=JSON.parse($('#importBox').value.trim());if(!validateDeck(o))o=convertOld(o);if(!validateDeck(o))throw new Error('format');deck=o;localStorage.setItem('xj_v2_deck',JSON.stringify(deck));idx=0;initHome();$('#importStatus').textContent=`已导入：${deck.title}（${deck.cards.length}题）。返回首页即可开始。`;$('#importStatus').classList.remove('hidden')}catch(e){$('#importStatus').textContent='导入失败。请确认粘贴的是完整的 Pad 巩固题 JSON。';$('#importStatus').classList.remove('hidden')}};
 $('#restoreBtn').onclick=()=>{deck=DEFAULT_DECK;localStorage.removeItem('xj_v2_deck');initHome();$('#importStatus').textContent='已恢复示例题库。';$('#importStatus').classList.remove('hidden')};
+
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('#installBtn').classList.remove('hidden')});
 $('#installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('#installBtn').classList.add('hidden')}};
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=2'));
+
+if('speechSynthesis' in window){
+  loadVoices();
+  if(window.speechSynthesis.onvoiceschanged!==undefined){
+    window.speechSynthesis.onvoiceschanged=loadVoices;
+  }
+}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=21'));
 initHome();
