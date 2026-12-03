@@ -1,0 +1,235 @@
+{
+  "morning": {
+    "title": "早课｜连续对话",
+    "tasks": [
+      {
+        "id": "m1",
+        "title": "问候",
+        "kind": "dialogue",
+        "skill": "greeting",
+        "prompt": "Good morning, Xiao Jiang! What's your name?",
+        "target": "My name is Xiao Jiang.",
+        "hints": [
+          "My name is ...",
+          "My name is Xiao ...",
+          "My name is Xiao Jiang."
+        ],
+        "scene": "🌞"
+      },
+      {
+        "id": "m2",
+        "title": "近况",
+        "kind": "dialogue",
+        "skill": "greeting",
+        "prompt": "Nice to meet you. How are you?",
+        "target": "I'm good.",
+        "hints": [
+          "I'm ...",
+          "I'm g...",
+          "I'm good."
+        ],
+        "scene": "😊"
+      },
+      {
+        "id": "m3",
+        "title": "年龄",
+        "kind": "dialogue",
+        "skill": "self_intro",
+        "prompt": "How old are you?",
+        "target": "I'm five years old.",
+        "hints": [
+          "I'm five ...",
+          "I'm five years ...",
+          "I'm five years old."
+        ],
+        "scene": "🎂"
+      },
+      {
+        "id": "m4",
+        "title": "喜欢",
+        "kind": "dialogue",
+        "skill": "like",
+        "prompt": "What do you like? You like cats.",
+        "target": "I like cats.",
+        "hints": [
+          "I like ...",
+          "I like 🐱",
+          "I like cats."
+        ],
+        "scene": "🐱"
+      },
+      {
+        "id": "m5",
+        "title": "拥有",
+        "kind": "dialogue",
+        "skill": "have",
+        "prompt": "You have a book. Tell me.",
+        "target": "I have a book.",
+        "hints": [
+          "I have ...",
+          "I have a ...",
+          "I have a book."
+        ],
+        "scene": "📖"
+      },
+      {
+        "id": "m6",
+        "title": "连起来",
+        "kind": "dialogue",
+        "skill": "self_intro",
+        "prompt": "Tell me about yourself: name, age, what you like, and what you have.",
+        "target": "My name is Xiao Jiang. I'm five years old. I like cats. I have a book.",
+        "hints": [
+          "My name is... / I'm five...",
+          "I like... / I have...",
+          "My name is Xiao Jiang. I'm five years old. I like cats. I have a book."
+        ],
+        "scene": "⭐"
+      }
+    ]
+  },
+  "evening": {
+    "title": "晚课｜情景互动",
+    "tasks": [
+      {
+        "id": "e1",
+        "title": "快速问候",
+        "kind": "dialogue",
+        "skill": "greeting",
+        "prompt": "Good evening, Xiao Jiang. How are you?",
+        "target": "I'm good.",
+        "hints": [
+          "I'm ...",
+          "I'm g...",
+          "I'm good."
+        ],
+        "scene": "🌙"
+      },
+      {
+        "id": "e2",
+        "title": "喜欢",
+        "kind": "card",
+        "skill": "like",
+        "prompt": "你很喜欢小猫。应该怎么说？",
+        "target": "I like cats.",
+        "hints": [
+          "I like ...",
+          "I like 🐱",
+          "I like cats."
+        ],
+        "items": [
+          {
+            "e": "🐱",
+            "w": "cats"
+          }
+        ]
+      },
+      {
+        "id": "e3",
+        "title": "我有",
+        "kind": "card",
+        "skill": "have",
+        "prompt": "这本书已经是你的。应该怎么说？",
+        "target": "I have a book.",
+        "hints": [
+          "I have ...",
+          "I have a 📖",
+          "I have a book."
+        ],
+        "items": [
+          {
+            "e": "📖",
+            "w": "book"
+          }
+        ]
+      },
+      {
+        "id": "e4",
+        "title": "我想要",
+        "kind": "card",
+        "skill": "want",
+        "prompt": "商店里的球你还没有，但很想要。怎么说？",
+        "target": "I want a ball.",
+        "hints": [
+          "I want ...",
+          "I want a ⚽",
+          "I want a ball."
+        ],
+        "items": [
+          {
+            "e": "⚽",
+            "w": "ball"
+          }
+        ]
+      },
+      {
+        "id": "e5",
+        "title": "三选一",
+        "kind": "choice",
+        "skill": "have",
+        "prompt": "你手里已经有一个苹果。应该用哪个开头？",
+        "target": "I have an apple.",
+        "hints": [
+          "I have ...",
+          "I have an ...",
+          "I have an apple."
+        ],
+        "correct": "have",
+        "scene": "🍎"
+      },
+      {
+        "id": "e6",
+        "title": "玩具商店",
+        "kind": "shop",
+        "skill": "want",
+        "prompt": "What do you want?",
+        "frame": "I want",
+        "items": [
+          {
+            "e": "⚽",
+            "w": "ball",
+            "a": "a"
+          },
+          {
+            "e": "📖",
+            "w": "book",
+            "a": "a"
+          },
+          {
+            "e": "🧸",
+            "w": "teddy bear",
+            "a": "a"
+          }
+        ]
+      },
+      {
+        "id": "e7",
+        "title": "礼貌对话",
+        "kind": "dialogue",
+        "skill": "polite",
+        "prompt": "Here you are.",
+        "target": "Thank you.",
+        "hints": [
+          "Thank ...",
+          "Thank y...",
+          "Thank you."
+        ],
+        "scene": "🎁"
+      },
+      {
+        "id": "e8",
+        "title": "最后挑战",
+        "kind": "dialogue",
+        "skill": "have",
+        "prompt": "最后一题，不看卡片。请直接说：我有一本书。",
+        "target": "I have a book.",
+        "hints": [
+          "I have ...",
+          "I have a ...",
+          "I have a book."
+        ],
+        "scene": "📖"
+      }
+    ]
+  }
+}
