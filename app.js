@@ -140,8 +140,8 @@ function evaluate(got,c){
   const best=accepted.map(a=>({a,score:similarity(got,a)})).sort((x,y)=>y.score-x.score)[0];
   if(!clean(got)){
     let msg='可以再说一次。';
-    if(!gotAudio)msg='网页没有确认麦克风开始采集。请先检查浏览器麦克风权限，或换 Chrome 测试。';
-    else if(!gotSpeech)msg='麦克风已经启动，但语音识别服务没有返回英文内容。可以再试一次，或换 Chrome 测试。';
+    if(!gotAudio)msg='麦克风权限已经单独测试通过，但语音识别服务没有确认音频事件。重点看上方“麦克风与识别状态”。';
+    else if(!gotSpeech)msg='麦克风测试正常，但语音识别服务没有返回英文内容。重点看上方错误代码。';
     return {level:'wrong',title:'没有识别到回答',msg};
   }
   if(articleOnlyMiss(got,best.a))return {level:'close',title:'很接近',msg:`句型和主要单词都对了。再注意小词 ${tokens(best.a).find(x=>['a','an','the'].includes(x))||'a/an'}。`};
@@ -210,78 +210,218 @@ function friendlyRecognitionError(code){
   };
   return map[code]||`语音识别出现问题：${code}`;
 }
-function startVoice(){
-  if(listening){stopAndJudge();return}
+
+async function checkMicPermissionAndStream(){
+  const diag=$('#micDiag');
+  if(diag)diag.classList.remove('hidden');
+  const perm=$('#micPermLine');
+  const streamLine=$('#micStreamLine');
+  const speechLine=$('#speechLine');
+  const eventLine=$('#eventLine');
+
+  if(perm){perm.textContent='权限：检测中…';perm.className='';}
+  if(streamLine){streamLine.textContent='麦克风：检测中…';streamLine.className='';}
+  if(speechLine){speechLine.textContent='语音识别：尚未启动';speechLine.className='';}
+  if(eventLine)eventLine.textContent='正在向浏览器申请麦克风';
+
+  try{
+    if(navigator.permissions?.query){
+      try{
+        const p=await navigator.permissions.query({name:'microphone'});
+        if(perm){
+          perm.textContent=`权限：${p.state==='granted'?'已允许':p.state==='prompt'?'等待询问':'已拒绝'}`;
+          perm.className=p.state==='granted'?'diag-ok':p.state==='denied'?'diag-bad':'diag-warn';
+        }
+      }catch(e){
+        if(perm)perm.textContent='权限：浏览器未提供权限查询，但仍会直接测试麦克风';
+      }
+    }else{
+      if(perm)perm.textContent='权限：浏览器未提供权限查询，但仍会直接测试麦克风';
+    }
+
+    if(!navigator.mediaDevices?.getUserMedia){
+      if(streamLine){
+        streamLine.textContent='麦克风：浏览器不支持 getUserMedia';
+        streamLine.className='diag-bad';
+      }
+      return {ok:false};
+    }
+
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const track=stream.getAudioTracks()[0];
+
+    if(track && track.readyState==='live'){
+      if(streamLine){
+        streamLine.textContent='麦克风：已成功打开';
+        streamLine.className='diag-ok';
+      }
+      if(eventLine)eventLine.textContent='麦克风测试通过，准备启动英文语音识别';
+    }else{
+      if(streamLine){
+        streamLine.textContent='麦克风：没有可用音轨';
+        streamLine.className='diag-bad';
+      }
+      stream.getTracks().forEach(t=>t.stop());
+      return {ok:false};
+    }
+
+    stream.getTracks().forEach(t=>t.stop());
+    await new Promise(resolve=>setTimeout(resolve,200));
+    return {ok:true};
+  }catch(e){
+    if(streamLine){
+      streamLine.textContent=`麦克风：打开失败（${e.name||'error'}）`;
+      streamLine.className='diag-bad';
+    }
+    if(eventLine)eventLine.textContent=e.message||'无法打开麦克风';
+    return {ok:false};
+  }
+}
+
+function setSpeechDiag(text,kind=''){
+  const el=$('#speechLine');
+  if(el){
+    el.textContent='语音识别：'+text;
+    el.className=kind?`diag-${kind}`:'';
+  }
+}
+function setEventDiag(text){
+  const el=$('#eventLine');
+  if(el)el.textContent=text;
+}
+
+async function startVoice(){
+  if(listening){
+    stopAndJudge();
+    return;
+  }
+
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const diag=$('#micDiag');
+  if(diag)diag.classList.remove('hidden');
+
   if(!SR){
+    setSpeechDiag('当前浏览器不支持 SpeechRecognition','bad');
+    setEventDiag('麦克风权限可能正常，但这个浏览器没有网页语音识别接口。');
     $('#feedback').className='feedback wrong';
-    $('#feedback').innerHTML='<strong>当前浏览器不支持语音识别</strong>这个训练功能建议用最新版 Chrome 打开。';
+    $('#feedback').innerHTML='<strong>当前浏览器没有提供网页语音识别接口</strong>建议先用最新版 Chrome 测试。';
+    $('#feedback').classList.remove('hidden');
+    return;
+  }
+
+  const mic=await checkMicPermissionAndStream();
+  if(!mic.ok){
+    $('#feedback').className='feedback wrong';
+    $('#feedback').innerHTML='<strong>麦克风测试没有通过</strong>请根据上方状态提示检查权限。';
     $('#feedback').classList.remove('hidden');
     return;
   }
 
   stopAudio();
-  transcript=''; finalTranscript=''; interimTranscript=''; gotAudio=false; gotSpeech=false;
-  listening=true; stoppingForJudge=false;
+  transcript='';
+  finalTranscript='';
+  interimTranscript='';
+  gotAudio=false;
+  gotSpeech=false;
+  listening=true;
+  stoppingForJudge=false;
+
   $('#feedback').classList.add('hidden');
   $('#voiceBtn').disabled=false;
-  $('#voiceBtn').textContent='✅ 说完并判断'; $('#voiceBtn').classList.add('good');
-  showHeard('正在启动麦克风……','listening');
+  $('#voiceBtn').textContent='✅ 说完并判断';
+  $('#voiceBtn').classList.add('good');
+
+  showHeard('麦克风正常，正在启动英文语音识别……','listening');
+  setSpeechDiag('启动中…','warn');
+  setEventDiag('请等页面显示“现在可以开始说英语”后再开口');
 
   try{
     recognition=new SR();
     recognition.lang='en-US';
-    recognition.continuous=true;
+    recognition.continuous=false;
     recognition.interimResults=true;
     recognition.maxAlternatives=3;
 
     recognition.onstart=()=>{
       recognitionActive=true;
-      showHeard('麦克风已启动，可以开始说英语。说完后点“说完并判断”。','listening');
+      setSpeechDiag('已启动','ok');
+      setEventDiag('现在可以开始说英语');
+      showHeard('现在可以开始说英语。说完后点“说完并判断”。','listening');
     };
+
     recognition.onaudiostart=()=>{
       gotAudio=true;
-      showHeard('麦克风正在听……','listening');
+      setEventDiag('识别服务已开始接收音频');
     };
+
+    recognition.onsoundstart=()=>{
+      setEventDiag('检测到声音');
+    };
+
     recognition.onspeechstart=()=>{
       gotSpeech=true;
+      setEventDiag('检测到语音');
       showHeard('听到你开始说话了……','speech');
     };
+
     recognition.onresult=e=>{
       let live='';
       for(let i=e.resultIndex;i<e.results.length;i++){
-        const s=e.results[i][0].transcript;
-        if(e.results[i].isFinal)finalTranscript+=s+' ';
-        else live+=s+' ';
+        const text=e.results[i][0].transcript;
+        if(e.results[i].isFinal){
+          finalTranscript+=text+' ';
+        }else{
+          live+=text+' ';
+        }
       }
       interimTranscript=live.trim();
       transcript=(finalTranscript+' '+interimTranscript).replace(/\s+/g,' ').trim();
-      showHeard('我听到：'+(transcript||'……'),'speech');
-    };
-    recognition.onerror=e=>{
-      if(e.error!=='aborted'){
-        showHeard(friendlyRecognitionError(e.error), e.error==='no-speech'?'listening':'processing');
+
+      if(transcript){
+        setSpeechDiag('已返回文字','ok');
+        setEventDiag('已经收到识别文字，可以点“说完并判断”');
+        showHeard('我听到：'+transcript,'speech');
       }
     };
+
+    recognition.onerror=e=>{
+      setSpeechDiag(`错误：${e.error}`,'bad');
+      setEventDiag(friendlyRecognitionError(e.error));
+      if(e.error!=='aborted'){
+        showHeard(friendlyRecognitionError(e.error),'processing');
+      }
+    };
+
     recognition.onend=()=>{
       recognitionActive=false;
-      // stop() 后最后的 result 往往会在 end 前后才到，稍等再评分。
+
       if(stoppingForJudge){
         clearTimeout(judgeTimer);
-        judgeTimer=setTimeout(judgeNow,260);
-      }else if(listening){
-        // 某些移动浏览器会自己结束识别。保留已识别文本，让用户仍可点“说完并判断”。
-        showHeard(
-          transcript?`我听到：${transcript}。现在点“说完并判断”。`:'识别服务暂时停止了。可以点“说完并判断”查看结果，或重新回答。',
-          transcript?'speech':'processing'
-        );
+        judgeTimer=setTimeout(judgeNow,350);
+        return;
+      }
+
+      if(listening){
+        if(transcript){
+          setEventDiag('识别已自动结束，已保留识别文字');
+          showHeard(`我听到：${transcript}。现在点“说完并判断”。`,'speech');
+        }else{
+          setSpeechDiag('已结束，但没有返回文字','warn');
+          setEventDiag('麦克风测试正常，但浏览器语音识别没有返回英文文字');
+          showHeard('麦克风正常，但语音识别没有返回文字。','processing');
+        }
       }
     };
+
     recognition.start();
   }catch(e){
-    listening=false; recognitionActive=false;
-    $('#voiceBtn').textContent='🎤 开始回答'; $('#voiceBtn').classList.remove('good');
-    showHeard('麦克风启动失败。请检查浏览器麦克风权限，建议用 Chrome 测试。','processing');
+    listening=false;
+    recognitionActive=false;
+    $('#voiceBtn').textContent='🎤 开始回答';
+    $('#voiceBtn').classList.remove('good');
+    setSpeechDiag('启动失败','bad');
+    setEventDiag(e.message||String(e));
+    showHeard('语音识别启动失败。麦克风权限本身已经通过。','processing');
   }
 }
 function showHint(){const c=deck.cards[idx],hs=c.hints||[];hintCount=Math.min(hs.length, hintCount+1);const text=hs[Math.max(0,hintCount-1)]||'先听一遍问题，再想想。';$('#hintLabel').textContent=`提示 ${Math.max(1,hintCount)} / ${Math.max(1,hs.length)}`;$('#hintText').textContent=text;$('#hint').classList.remove('hidden');if(/[A-Za-z]/.test(text))speak(text,.82)}
@@ -338,5 +478,5 @@ if('speechSynthesis' in window){
     window.speechSynthesis.onvoiceschanged=loadVoices;
   }
 }
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=21'));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=22'));
 initHome();

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#F6F7F3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <title>小酱英语巩固训练</title>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2.1</small></div></div>
+  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2.2</small></div></div>
   <div class="top-actions"><button id="installBtn" class="btn ghost hidden">安装到桌面</button><button id="parentBtn" class="btn ghost">家长中心</button></div>
 </header>
 <main>
@@ -54,7 +54,16 @@
         <button id="questionAudioBtn" class="btn ghost">🔊 听问题</button>
       </div>
 
-      <div id="heard" class="heard hidden"></div>
+      
+        <div id="micDiag" class="mic-diag hidden">
+          <div class="diag-title">🎙 麦克风与识别状态</div>
+          <div id="micPermLine">权限：待检测</div>
+          <div id="micStreamLine">麦克风：待检测</div>
+          <div id="speechLine">语音识别：待检测</div>
+          <div id="eventLine" class="muted">等待开始回答</div>
+        </div>
+
+        <div id="heard" class="heard hidden"></div>
       <div id="feedback" class="feedback hidden"></div>
       <div id="hint" class="hint hidden"><small id="hintLabel"></small><strong id="hintText"></strong></div>
       <div id="answerBox" class="answer hidden"><small>标准答案</small><strong id="answerText"></strong><button id="answerAudioBtn" class="btn ghost">🔊 听标准答案</button></div>
@@ -105,5 +114,5 @@
   </div>
 </section>
 </main>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body></html>

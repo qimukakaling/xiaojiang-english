@@ -9,3 +9,10 @@
 .heard.listening{background:#eef6ff;color:#365c79}
 .heard.speech{background:#edf8f1;color:#2f6a48}
 .heard.processing{background:#fff5df;color:#76501f}
+
+.mic-diag{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#f8faf9;font-size:14px;line-height:1.7}
+.mic-diag.hidden{display:none}
+.diag-title{font-weight:800;margin-bottom:4px}
+.diag-ok{color:#2f6a48}
+.diag-warn{color:#8a5a1f}
+.diag-bad{color:#9a3a34}
