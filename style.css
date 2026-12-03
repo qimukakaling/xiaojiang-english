@@ -16,3 +16,5 @@
 .diag-ok{color:#2f6a48}
 .diag-warn{color:#8a5a1f}
 .diag-bad{color:#9a3a34}
+
+.model-progress{margin-top:10px;padding:10px 12px;border-radius:12px;background:#eef6ff;color:#365c79;font-size:13px}

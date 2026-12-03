@@ -440,10 +440,292 @@ function makeSummary(){
 function validateDeck(o){return o&&Array.isArray(o.cards)&&o.cards.length>0&&o.cards.every(c=>c.id&&c.title&&c.question&&c.answer)}
 function convertOld(o){if(o?.evening?.tasks){return {version:2,id:'import-'+Date.now(),title:o.evening.title||'今晚巩固',description:'从旧课程格式自动转换',skills:[],cards:o.evening.tasks.map((t,i)=>({id:t.id||'q'+(i+1),title:t.title||`第${i+1}题`,scene:t.scene||(t.items?.[0]?.e)||'💬',sceneText:/[一-龥]/.test(t.prompt||'')?t.prompt:'',question:/[一-龥]/.test(t.prompt||'')?(t.question||'Please answer in English.'):(t.prompt||'Please answer.'),answer:t.target||(t.frame?`${t.frame} ${t.items?.[0]?.a||''} ${t.items?.[0]?.w||''}`.replace(/\s+/g,' ').trim()+'.':''),accepted:t.target?[t.target]:[],hints:t.hints||[],focus:t.skill||''})).filter(c=>c.answer)}}return null}
 
+
+// ===== v2.3 浏览器本地 Whisper 语音识别 =====
+let whisperPipe=null;
+let whisperLoading=null;
+let whisperRecorder=null;
+let whisperChunks=[];
+let whisperStream=null;
+let whisperRecording=false;
+let whisperStartedAt=0;
+
+function setDiagLine(id,text,kind=''){
+  const el=$(id);
+  if(!el)return;
+  el.textContent=text;
+  el.className=kind?`diag-${kind}`:'';
+}
+
+async function loadWhisperModel(){
+  if(whisperPipe)return whisperPipe;
+  if(whisperLoading)return whisperLoading;
+
+  setSpeechDiag('准备本地 Whisper 模型…','warn');
+  setEventDiag('第一次使用需要下载英文识别模型，后续会使用浏览器缓存。');
+  showHeard('第一次使用正在准备本地英文识别模型，请稍等……','processing');
+
+  whisperLoading=(async()=>{
+    const mod=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    const { pipeline, env }=mod;
+    env.allowLocalModels=false;
+    env.useBrowserCache=true;
+
+    const options={
+      dtype:'q8',
+      progress_callback:(p)=>{
+        if(p && p.status==='progress' && typeof p.progress==='number'){
+          const pct=Math.max(0,Math.min(100,Math.round(p.progress)));
+          setEventDiag(`正在下载/载入本地英文识别模型：${pct}%`);
+          showHeard(`正在准备本地识别模型：${pct}%`,'processing');
+        }else if(p && p.status){
+          setEventDiag(`本地识别模型：${p.status}`);
+        }
+      }
+    };
+
+    if(navigator.gpu){
+      options.device='webgpu';
+    }
+
+    try{
+      whisperPipe=await pipeline(
+        'automatic-speech-recognition',
+        'onnx-community/whisper-tiny.en',
+        options
+      );
+    }catch(err){
+      // 部分设备 WebGPU 不稳定，自动退回 WASM
+      if(options.device==='webgpu'){
+        delete options.device;
+        setEventDiag('WebGPU 初始化失败，正在切换到兼容模式…');
+        whisperPipe=await pipeline(
+          'automatic-speech-recognition',
+          'onnx-community/whisper-tiny.en',
+          options
+        );
+      }else{
+        throw err;
+      }
+    }
+
+    setSpeechDiag('本地 Whisper 已就绪','ok');
+    setEventDiag('模型已就绪，可以开始回答');
+    return whisperPipe;
+  })().catch(err=>{
+    whisperLoading=null;
+    setSpeechDiag('本地模型加载失败','bad');
+    setEventDiag(err?.message||String(err));
+    showHeard('本地英文识别模型加载失败。请检查网络后再试一次。','processing');
+    throw err;
+  });
+
+  return whisperLoading;
+}
+
+async function decodeForWhisper(blob){
+  const arr=await blob.arrayBuffer();
+
+  // 先由浏览器解码录音格式
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const decoded=await ctx.decodeAudioData(arr.slice(0));
+  const src=decoded.getChannelData(0);
+
+  // Whisper 需要 16 kHz。若设备采样率不同，用线性插值重采样。
+  const fromRate=decoded.sampleRate;
+  const toRate=16000;
+  let out;
+  if(fromRate===toRate){
+    out=new Float32Array(src);
+  }else{
+    const newLen=Math.max(1,Math.round(src.length*toRate/fromRate));
+    out=new Float32Array(newLen);
+    const ratio=fromRate/toRate;
+    for(let i=0;i<newLen;i++){
+      const pos=i*ratio;
+      const left=Math.floor(pos);
+      const right=Math.min(src.length-1,left+1);
+      const frac=pos-left;
+      out[i]=src[left]*(1-frac)+src[right]*frac;
+    }
+  }
+  try{await ctx.close()}catch(e){}
+  return out;
+}
+
+function audioLevel(samples){
+  if(!samples?.length)return 0;
+  let sum=0;
+  const step=Math.max(1,Math.floor(samples.length/12000));
+  let n=0;
+  for(let i=0;i<samples.length;i+=step){
+    const v=samples[i];
+    sum+=v*v;
+    n++;
+  }
+  return Math.sqrt(sum/Math.max(1,n));
+}
+
+async function beginWhisperRecording(){
+  const diag=$('#micDiag');
+  if(diag)diag.classList.remove('hidden');
+
+  setDiagLine('#micPermLine','权限：检查中…');
+  setDiagLine('#micStreamLine','麦克风：准备中…');
+  setSpeechDiag('本地 Whisper 准备中…','warn');
+
+  try{
+    await loadWhisperModel();
+  }catch(e){
+    $('#feedback').className='feedback wrong';
+    $('#feedback').innerHTML='<strong>本地识别模型没有准备成功</strong>请检查网络后重新点“开始回答”。';
+    $('#feedback').classList.remove('hidden');
+    return;
+  }
+
+  try{
+    whisperStream=await navigator.mediaDevices.getUserMedia({
+      audio:{
+        echoCancellation:true,
+        noiseSuppression:true,
+        autoGainControl:true
+      }
+    });
+    setDiagLine('#micPermLine','权限：已允许','ok');
+    setDiagLine('#micStreamLine','麦克风：正在录音','ok');
+  }catch(e){
+    setDiagLine('#micPermLine','权限：无法使用','bad');
+    setDiagLine('#micStreamLine',`麦克风：打开失败（${e.name||'error'}）`,'bad');
+    setEventDiag(e.message||'无法打开麦克风');
+    return;
+  }
+
+  const mimeCandidates=[
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4'
+  ];
+  let mime='';
+  for(const m of mimeCandidates){
+    if(window.MediaRecorder?.isTypeSupported?.(m)){mime=m;break}
+  }
+
+  try{
+    whisperRecorder=mime?new MediaRecorder(whisperStream,{mimeType:mime}):new MediaRecorder(whisperStream);
+  }catch(e){
+    whisperRecorder=new MediaRecorder(whisperStream);
+  }
+
+  whisperChunks=[];
+  whisperRecorder.ondataavailable=e=>{
+    if(e.data && e.data.size>0)whisperChunks.push(e.data);
+  };
+  whisperRecorder.onstop=processWhisperRecording;
+
+  whisperRecorder.start(250);
+  whisperRecording=true;
+  whisperStartedAt=Date.now();
+  transcript='';
+  finalTranscript='';
+  interimTranscript='';
+  $('#feedback').classList.add('hidden');
+  $('#voiceBtn').textContent='✅ 说完并判断';
+  $('#voiceBtn').classList.add('good');
+  setSpeechDiag('本地 Whisper 录音中','ok');
+  setEventDiag('现在可以开始说英语');
+  showHeard('正在录音。说完后点“说完并判断”。','listening');
+}
+
+async function processWhisperRecording(){
+  const duration=(Date.now()-whisperStartedAt)/1000;
+  try{
+    const blob=new Blob(whisperChunks,{type:whisperRecorder?.mimeType||'audio/webm'});
+    whisperStream?.getTracks?.().forEach(t=>t.stop());
+    whisperStream=null;
+    whisperRecording=false;
+    $('#voiceBtn').disabled=true;
+    $('#voiceBtn').textContent='⏳ 正在识别…';
+    setDiagLine('#micStreamLine','麦克风：录音完成','ok');
+    setSpeechDiag('Whisper 正在本机识别…','warn');
+    setEventDiag(`已录制 ${duration.toFixed(1)} 秒，正在转成文字`);
+    showHeard('正在本机识别刚才的回答……','processing');
+
+    if(duration<0.35){
+      throw new Error('录音时间太短，请重新说一次。');
+    }
+
+    const samples=await decodeForWhisper(blob);
+    const level=audioLevel(samples);
+    if(level<0.002){
+      throw new Error('录音声音太小，没有检测到清楚的人声。');
+    }
+
+    const pipe=await loadWhisperModel();
+    const result=await pipe(samples,{
+      language:'en',
+      task:'transcribe',
+      chunk_length_s:20,
+      stride_length_s:2
+    });
+
+    transcript=(result?.text||'').trim().replace(/^[\s.,!?]+|[\s.,!?]+$/g,'');
+    setSpeechDiag('Whisper 已返回文字','ok');
+    setEventDiag(transcript?'识别完成，可以查看评分':'识别完成，但没有得到文字');
+
+    const c=deck.cards[idx];
+    const ev=evaluate(transcript,c);
+    if(transcript){
+      showHeard('我听到：'+transcript,'speech');
+    }else{
+      showHeard('本地识别没有得到清楚的英文文字。','processing');
+    }
+    record(c,ev);
+    $('#feedback').className=`feedback ${ev.level==='correct'?'good':ev.level==='close'?'close':'wrong'}`;
+    $('#feedback').innerHTML=`<strong>${ev.title}</strong>${ev.msg}`;
+    $('#feedback').classList.remove('hidden');
+    if(ev.level==='correct')speak('Great job!',.92);
+  }catch(e){
+    setSpeechDiag('识别失败','bad');
+    setEventDiag(e?.message||String(e));
+    $('#feedback').className='feedback wrong';
+    $('#feedback').innerHTML=`<strong>这次没有识别成功</strong>${e?.message||'请重新回答一次。'}`;
+    $('#feedback').classList.remove('hidden');
+  }finally{
+    whisperRecording=false;
+    $('#voiceBtn').disabled=false;
+    $('#voiceBtn').textContent='🎤 再回答一次';
+    $('#voiceBtn').classList.remove('good');
+    try{whisperStream?.getTracks?.().forEach(t=>t.stop())}catch(e){}
+    whisperStream=null;
+  }
+}
+
+function stopWhisperRecording(){
+  if(!whisperRecording || !whisperRecorder)return;
+  $('#voiceBtn').disabled=true;
+  $('#voiceBtn').textContent='⏳ 正在处理…';
+  setEventDiag('正在结束录音');
+  try{
+    whisperRecorder.stop();
+  }catch(e){
+    whisperRecording=false;
+    $('#voiceBtn').disabled=false;
+    $('#voiceBtn').textContent='🎤 再回答一次';
+  }
+}
+
+async function whisperToggle(){
+  if(whisperRecording){
+    stopWhisperRecording();
+  }else{
+    await beginWhisperRecording();
+  }
+}
+
 $('#startBtn').onclick=()=>{idx=0;render(true)};
 $('#questionAudioBtn').onclick=()=>playQuestion(deck.cards[idx]);
 $('#answerAudioBtn').onclick=()=>playAnswer(deck.cards[idx]);
-$('#voiceBtn').onclick=startVoice;
+$('#voiceBtn').onclick=whisperToggle;
 $('#hintBtn').onclick=showHint;
 $('#answerBtn').onclick=showAnswer;
 $('#prevBtn').onclick=()=>{if(idx>0){idx--;render(false)}};
@@ -478,5 +760,5 @@ if('speechSynthesis' in window){
     window.speechSynthesis.onvoiceschanged=loadVoices;
   }
 }
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=22'));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=23'));
 initHome();
