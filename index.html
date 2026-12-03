@@ -5,31 +5,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#F6F7F3">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <title>小酱英语巩固训练</title>
 </head>
 <body>
 <header>
-  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2.3</small></div></div>
-  <div class="top-actions"><button id="installBtn" class="btn ghost hidden">安装到桌面</button><button id="parentBtn" class="btn ghost">家长中心</button></div>
+  <div class="brand">
+    <img src="assets/icon-192.png" alt="">
+    <div><b>小酱英语巩固训练</b><small>免费稳定版 v2.4</small></div>
+  </div>
+  <div class="top-actions">
+    <button id="installBtn" class="btn ghost hidden">安装到桌面</button>
+    <button id="parentBtn" class="btn ghost">家长中心</button>
+  </div>
 </header>
+
 <main>
 <section id="home" class="view active">
   <div class="homegrid">
     <div class="card hero">
       <span class="eyebrow">今晚巩固</span>
       <h1 id="deckTitle">小酱，来做几道小练习吧</h1>
-      <p id="deckDesc">先在 ChatGPT 里学新内容，初步掌握后再到这里做语音题卡。</p>
-      <div class="home-actions"><button id="startBtn" class="btn primary giant">🌙 开始今晚巩固</button></div>
+      <p id="deckDesc">先在 ChatGPT 里学习新内容，再到这里做口语题卡。</p>
+      <div class="home-actions">
+        <button id="startBtn" class="btn primary giant">🌙 开始今晚巩固</button>
+      </div>
       <div id="skillChips" class="chips"></div>
     </div>
+
     <div class="card side">
       <span class="eyebrow">怎么用</span>
-      <h2>网页只负责练习</h2>
-      <div class="how"><b>① 听问题</b><span>每题只出现一个场景和一句英文问题</span></div>
-      <div class="how"><b>② 自己回答</b><span>点麦克风后说英语，再点“说完并判断”</span></div>
-      <div class="how"><b>③ 卡住再提示</b><span>先给小提示，最后才看完整答案</span></div>
-      <div class="tip">早课和晚课的新知识教学仍然在 ChatGPT 语音里完成。</div>
+      <h2>网页只负责巩固</h2>
+      <div class="how"><b>① 看场景、听问题</b><span>每次只做一道题，不抢着看答案。</span></div>
+      <div class="how"><b>② 小酱自己回答</b><span>可以直接说，也可以录下来马上回听。</span></div>
+      <div class="how"><b>③ 卡住再提示</b><span>先给一点提示，最后才看完整答案。</span></div>
+      <div class="how"><b>④ 家长点一下结果</b><span>记录独立答对、提示后答对、看答案后会说或还不会。</span></div>
+      <div class="tip">录音只用于本机回放，不上传，也不自动识别。</div>
     </div>
   </div>
 </section>
@@ -40,13 +51,17 @@
       <span class="eyebrow">训练进度</span>
       <div id="steps"></div>
     </aside>
+
     <section class="card classroom">
       <div class="head">
         <div><span id="counter" class="eyebrow"></span><h2 id="cardTitle"></h2></div>
         <div class="progress"><i id="bar"></i></div>
       </div>
 
-      <div class="scene-wrap"><div id="scene" class="scene"></div><div id="sceneText" class="scene-text"></div></div>
+      <div class="scene-wrap">
+        <div id="scene" class="scene"></div>
+        <div id="sceneText" class="scene-text"></div>
+      </div>
 
       <div class="question-box">
         <small>老师问</small>
@@ -54,27 +69,48 @@
         <button id="questionAudioBtn" class="btn ghost">🔊 听问题</button>
       </div>
 
-      
-        <div id="micDiag" class="mic-diag hidden">
-          <div class="diag-title">🎙 麦克风与识别状态</div>
-          <div id="micPermLine">权限：待检测</div>
-          <div id="micStreamLine">麦克风：待检测</div>
-          <div id="speechLine">语音识别：待检测</div>
-          <div id="eventLine" class="muted">等待开始回答</div>
+      <div class="record-box">
+        <div class="record-title">🎙 小酱回答</div>
+        <div id="recordStatus" class="record-status">先自己说。想听听自己说得怎么样，可以点“录下我的回答”。</div>
+        <div class="record-actions">
+          <button id="recordBtn" class="btn primary big">🎤 录下我的回答</button>
+          <button id="playMineBtn" class="btn ghost big" disabled>▶️ 回放我的回答</button>
+          <button id="redoMineBtn" class="btn ghost big hidden">↻ 重新录一次</button>
         </div>
+        <audio id="mineAudio" class="hidden" controls></audio>
+      </div>
 
-        <div id="heard" class="heard hidden"></div>
-      <div id="feedback" class="feedback hidden"></div>
-      <div id="hint" class="hint hidden"><small id="hintLabel"></small><strong id="hintText"></strong></div>
-      <div id="answerBox" class="answer hidden"><small>标准答案</small><strong id="answerText"></strong><button id="answerAudioBtn" class="btn ghost">🔊 听标准答案</button></div>
+      <div id="hint" class="hint hidden">
+        <small id="hintLabel"></small>
+        <strong id="hintText"></strong>
+      </div>
 
-      <div class="voice-row">
-        <button id="voiceBtn" class="btn primary big">🎤 开始回答</button>
+      <div id="answerBox" class="answer hidden">
+        <small>标准答案</small>
+        <strong id="answerText"></strong>
+        <button id="answerAudioBtn" class="btn ghost">🔊 听标准答案</button>
+      </div>
+
+      <div class="help-row">
         <button id="hintBtn" class="btn ghost big">💡 给我一点提示</button>
         <button id="answerBtn" class="btn ghost big">👀 看答案</button>
       </div>
 
-      <div class="nav"><button id="prevBtn" class="btn ghost">上一题</button><button id="nextBtn" class="btn primary">下一题</button></div>
+      <div class="score-box">
+        <small>家长记录</small>
+        <div class="score-grid">
+          <button class="btn score independent" data-score="independent">✅ 独立答对</button>
+          <button class="btn score prompted" data-score="prompted">👍 提示后答对</button>
+          <button class="btn score revealed" data-score="revealed">👀 看答案后会说</button>
+          <button class="btn score missed" data-score="missed">🌱 还不会</button>
+        </div>
+        <div id="scoreStatus" class="score-status">完成这一题后，点一下最符合实际的结果。</div>
+      </div>
+
+      <div class="nav">
+        <button id="prevBtn" class="btn ghost">上一题</button>
+        <button id="nextBtn" class="btn primary">下一题</button>
+      </div>
     </section>
   </div>
 </section>
@@ -83,36 +119,42 @@
   <div class="card parent">
     <span class="eyebrow">家长中心</span>
     <h1>今天题库与训练记录</h1>
+
     <div class="parentgrid">
       <div>
         <h2>本组训练记录</h2>
-        <table><thead><tr><th>题目</th><th>结果</th><th>识别</th></tr></thead><tbody id="rows"></tbody></table>
-        <div class="actions"><button id="copyBtn" class="btn primary">复制课后总结</button><button id="clearResultsBtn" class="btn ghost">清空本组记录</button></div>
-      </div>
-      <div>
-
-        <div class="voice-settings">
-          <h2>题目朗读声音</h2>
-          <p>系统会优先选择设备上较自然的英文声音。也可以手动选择并试听。</p>
-          <label class="field-label" for="voiceSelect">英文声音</label>
-          <select id="voiceSelect"></select>
-          <div class="actions">
-            <button id="previewVoiceBtn" class="btn ghost">🔊 试听声音</button>
-            <button id="resetVoiceBtn" class="btn ghost">自动选择最佳声音</button>
-          </div>
-          <div id="voiceStatus" class="tip compact"></div>
+        <table>
+          <thead><tr><th>题目</th><th>结果</th><th>过程</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="actions">
+          <button id="copyBtn" class="btn primary">复制课后总结</button>
+          <button id="clearResultsBtn" class="btn ghost">清空本组记录</button>
         </div>
+      </div>
 
-        <h2 class="section-gap">导入今晚的新题库</h2>
+      <div>
+        <h2>导入今晚的新题库</h2>
         <p>以后在 ChatGPT 里说“生成今晚 Pad 巩固题”，复制完整 JSON 粘贴到这里即可。</p>
         <textarea id="importBox" placeholder="在这里粘贴题库 JSON"></textarea>
-        <div class="actions"><button id="importBtn" class="btn primary">导入今天训练</button><button id="restoreBtn" class="btn ghost">恢复示例题库</button></div>
+        <div class="actions">
+          <button id="importBtn" class="btn primary">导入今天训练</button>
+          <button id="restoreBtn" class="btn ghost">恢复示例题库</button>
+        </div>
         <div id="importStatus" class="tip hidden"></div>
+
+        <div class="tip">
+          <b>关于朗读声音</b><br>
+          现在使用 Pad 自带的英文朗读声音。以后如果需要，可以在题库里给某一道题指定预先录好的 questionAudio / answerAudio。
+        </div>
       </div>
     </div>
+
     <div class="actions"><button id="homeBtn" class="btn ghost">返回首页</button></div>
   </div>
 </section>
 </main>
-<script src="app.js?v=23"></script>
-</body></html>
+
+<script src="app.js?v=24"></script>
+</body>
+</html>
