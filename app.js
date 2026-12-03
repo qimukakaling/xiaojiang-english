@@ -1,1 +1,125 @@
-const BUILTIN={"morning": {"title": "早课｜连续对话", "tasks": [{"id": "m1", "title": "问候", "kind": "dialogue", "skill": "greeting", "prompt": "Good morning, Xiao Jiang! What's your name?", "target": "My name is Xiao Jiang.", "hints": ["My name is ...", "My name is Xiao ...", "My name is Xiao Jiang."], "scene": "🌞"}, {"id": "m2", "title": "近况", "kind": "dialogue", "skill": "greeting", "prompt": "Nice to meet you. How are you?", "target": "I'm good.", "hints": ["I'm ...", "I'm g...", "I'm good."], "scene": "😊"}, {"id": "m3", "title": "年龄", "kind": "dialogue", "skill": "self_intro", "prompt": "How old are you?", "target": "I'm five years old.", "hints": ["I'm five ...", "I'm five years ...", "I'm five years old."], "scene": "🎂"}, {"id": "m4", "title": "喜欢", "kind": "dialogue", "skill": "like", "prompt": "What do you like? You like cats.", "target": "I like cats.", "hints": ["I like ...", "I like 🐱", "I like cats."], "scene": "🐱"}, {"id": "m5", "title": "拥有", "kind": "dialogue", "skill": "have", "prompt": "You have a book. Tell me.", "target": "I have a book.", "hints": ["I have ...", "I have a ...", "I have a book."], "scene": "📖"}, {"id": "m6", "title": "连起来", "kind": "dialogue", "skill": "self_intro", "prompt": "Tell me about yourself: name, age, what you like, and what you have.", "target": "My name is Xiao Jiang. I'm five years old. I like cats. I have a book.", "hints": ["My name is... / I'm five...", "I like... / I have...", "My name is Xiao Jiang. I'm five years old. I like cats. I have a book."], "scene": "⭐"}]}, "evening": {"title": "晚课｜情景互动", "tasks": [{"id": "e1", "title": "快速问候", "kind": "dialogue", "skill": "greeting", "prompt": "Good evening, Xiao Jiang. How are you?", "target": "I'm good.", "hints": ["I'm ...", "I'm g...", "I'm good."], "scene": "🌙"}, {"id": "e2", "title": "喜欢", "kind": "card", "skill": "like", "prompt": "你很喜欢小猫。应该怎么说？", "target": "I like cats.", "hints": ["I like ...", "I like 🐱", "I like cats."], "items": [{"e": "🐱", "w": "cats"}]}, {"id": "e3", "title": "我有", "kind": "card", "skill": "have", "prompt": "这本书已经是你的。应该怎么说？", "target": "I have a book.", "hints": ["I have ...", "I have a 📖", "I have a book."], "items": [{"e": "📖", "w": "book"}]}, {"id": "e4", "title": "我想要", "kind": "card", "skill": "want", "prompt": "商店里的球你还没有，但很想要。怎么说？", "target": "I want a ball.", "hints": ["I want ...", "I want a ⚽", "I want a ball."], "items": [{"e": "⚽", "w": "ball"}]}, {"id": "e5", "title": "三选一", "kind": "choice", "skill": "have", "prompt": "你手里已经有一个苹果。应该用哪个开头？", "target": "I have an apple.", "hints": ["I have ...", "I have an ...", "I have an apple."], "correct": "have", "scene": "🍎"}, {"id": "e6", "title": "玩具商店", "kind": "shop", "skill": "want", "prompt": "What do you want?", "frame": "I want", "items": [{"e": "⚽", "w": "ball", "a": "a"}, {"e": "📖", "w": "book", "a": "a"}, {"e": "🧸", "w": "teddy bear", "a": "a"}]}, {"id": "e7", "title": "礼貌对话", "kind": "dialogue", "skill": "polite", "prompt": "Here you are.", "target": "Thank you.", "hints": ["Thank ...", "Thank y...", "Thank you."], "scene": "🎁"}, {"id": "e8", "title": "最后挑战", "kind": "dialogue", "skill": "have", "prompt": "最后一题，不看卡片。请直接说：我有一本书。", "target": "I have a book.", "hints": ["I have ...", "I have a ...", "I have a book."], "scene": "📖"}]}};const $=s=>document.querySelector(s);let bank=JSON.parse(localStorage.getItem("xj_bank")||"null")||BUILTIN,mode="evening",tasks=[],idx=0,hintLevel=0,selection=null,recognition=null,recorder=null,lastTranscript="",results=JSON.parse(localStorage.getItem("xj_results")||"{}"),deferredInstall=null;function view(id){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("#"+id).classList.add("active");window.scrollTo(0,0)}function speak(t,l){if(!("speechSynthesis" in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=l||(/[A-Za-z]/.test(t)&&!/[一-龥]/.test(t)?"en-US":"zh-CN");u.rate=u.lang==="en-US"?.78:.9;speechSynthesis.speak(u)}function target(t){if(t.target)return t.target;if(selection&&t.frame)return `${t.frame} ${selection.a?selection.a+" ":""}${selection.w}.`;return ""}function steps(){$("#steps").innerHTML=tasks.map((t,i)=>`<div class="step ${i===idx?"active":""} ${i<idx?"done":""}">${i<idx?"✓":"○"} ${t.title}</div>`).join("")}function work(t){if(t.kind==="choice")return `<div><div class="scene">${t.scene||"🍎"}</div><div class="grid"><button class="choice" data-choice="like">❤️<br>I like...</button><button class="choice" data-choice="have">🎒<br>I have...</button><button class="choice" data-choice="want">⭐<br>I want...</button></div></div>`;if(t.kind==="shop")return `<div class="grid">${t.items.map(x=>`<button class="object" data-word="${x.w}" data-a="${x.a||""}"><span class="emoji">${x.e}</span>${x.w}</button>`).join("")}</div>`;if(t.items)return `<div class="grid">${t.items.map(x=>`<button class="object"><span class="emoji">${x.e}</span>${x.w}</button>`).join("")}</div>`;return `<div class="dialogue"><div class="bubble">👩🏻‍🏫 ${t.prompt}</div><div class="bubble child">🧒 小酱回答这里</div><div class="scene">${t.scene||"💬"}</div></div>`}function render(){const t=tasks[idx];hintLevel=0;selection=null;lastTranscript="";$("#modeLabel").textContent=(mode==="morning"?"🌞 早课":"🌙 晚课")+` · 第 ${idx+1}/${tasks.length} 关`;$("#taskTitle").textContent=t.title;$("#bar").style.width=`${idx/tasks.length*100}%`;$("#prompt").textContent=t.prompt;$("#sub").textContent=t.kind==="dialogue"?"先自己想，卡住再点提示。":"先看情景，再自己回答。";$("#work").innerHTML=work(t);["hint","heard","feedback"].forEach(x=>$("#"+x).classList.add("hidden"));$("#doneBtn").disabled=true;$("#speakBtn").disabled=t.kind==="choice";$("#prevBtn").disabled=idx===0;document.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-choice]").forEach(x=>x.classList.remove("selected"));if(b.dataset.choice===t.correct){b.classList.add("selected");selection={};$("#speakBtn").disabled=false;$("#feedback").textContent="选对了。现在自己把整句说出来。"}else $("#feedback").textContent="再想想。现在说的是“已经有”。";$("#feedback").classList.remove("hidden")});document.querySelectorAll("[data-word]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-word]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");selection={w:b.dataset.word,a:b.dataset.a};$("#feedback").textContent="选好了。现在自己说完整句子。";$("#feedback").classList.remove("hidden")});steps();view("lesson")}async function startSpeech(){const t=tasks[idx];if(t.kind==="shop"&&!selection){$("#feedback").textContent="先选一样你想要的东西。";$("#feedback").classList.remove("hidden");return}$("#speakBtn").disabled=true;$("#doneBtn").disabled=false;$("#heard").textContent="🎤 正在听小酱说……说完请点“我说完了”";$("#heard").classList.remove("hidden");try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recorder=new MediaRecorder(stream);recorder.onstop=()=>stream.getTracks().forEach(x=>x.stop());recorder.start()}catch(e){}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){try{recognition=new SR();recognition.lang="en-US";recognition.continuous=true;recognition.interimResults=true;let final="";recognition.onresult=e=>{let live="";for(let i=e.resultIndex;i<e.results.length;i++){let s=e.results[i][0].transcript;e.results[i].isFinal?final+=s+" ":live+=s+" "}lastTranscript=(final+live).trim();$("#heard").textContent="浏览器听到："+(lastTranscript||"……")};recognition.start()}catch(e){}}}function finish(){try{recorder&&recorder.state==="recording"&&recorder.stop()}catch(e){}try{recognition&&recognition.stop()}catch(e){}const t=tasks[idx],k=`${mode}:${t.id}`,attempts=(results[k]?.attempts||0)+1,status=hintLevel===0?"independent":hintLevel===1?"hint_1":hintLevel===2?"hint_2":"model_repeat";results[k]={mode,title:t.title,skill:t.skill,status,attempts,target:target(t),transcript:lastTranscript};localStorage.setItem("xj_results",JSON.stringify(results));$("#speakBtn").disabled=false;$("#doneBtn").disabled=true;$("#feedback").textContent=t.kind==="shop"?"老师说：Here you are. 记得回应 Thank you。":"我听完了，已经记录这次回答。";$("#feedback").classList.remove("hidden");if(t.kind==="shop")speak("Here you are.","en-US")}function hint(){const t=tasks[idx];hintLevel=Math.min(3,hintLevel+1);let text=t.hints?t.hints[hintLevel-1]||t.hints.at(-1):hintLevel===1?t.frame+" ...":hintLevel===2?t.frame+" "+(selection?.a?selection.a+" ":"")+(selection?.w||""):target(t);$("#hintLevel").textContent=`提示 ${hintLevel}/3`;$("#hintText").textContent=text;$("#hint").classList.remove("hidden");if(hintLevel===3&&target(t))speak(target(t),"en-US")}function start(m){mode=m;tasks=bank[m].tasks;idx=0;render()}function parent(){view("parent");const a=Object.values(results).slice(-20).reverse();$("#rows").innerHTML=a.length?a.map(r=>`<tr><td><b>${r.title}</b><div style="font-size:12px;color:#6d7890">${r.target||""}</div></td><td>${{independent:"独立完成",hint_1:"少量提示",hint_2:"较多提示",model_repeat:"跟读完成"}[r.status]||"未完成"}</td><td>${r.attempts||0}</td></tr>`).join(""):`<tr><td colspan="3">还没有课堂记录。</td></tr>`}document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>start(b.dataset.mode));$("#listenBtn").onclick=()=>speak(tasks[idx].prompt);$("#speakBtn").onclick=startSpeech;$("#doneBtn").onclick=finish;$("#hintBtn").onclick=hint;$("#prevBtn").onclick=()=>{if(idx>0){idx--;render()}};$("#nextBtn").onclick=()=>{if(idx<tasks.length-1){idx++;render()}else parent()};$("#parentBtn").onclick=parent;$("#homeBtn").onclick=()=>view("home");$("#copyBtn").onclick=async()=>{let lines=["小酱英语课后总结"];Object.values(results).slice(-20).forEach(r=>lines.push(`${r.mode==="morning"?"早课":"晚课"}｜${r.title}：${{independent:"独立完成",hint_1:"少量提示",hint_2:"较多提示",model_repeat:"跟读完成"}[r.status]||"未完成"}${r.target?`｜目标 ${r.target}`:""}${r.transcript?`｜识别 ${r.transcript}`:""}`));const t=lines.join("\n");try{await navigator.clipboard.writeText(t);alert("课后总结已复制，回到 ChatGPT 粘贴即可。") }catch(e){prompt("请复制下面内容",t)}};$("#importBtn").onclick=()=>{try{const o=JSON.parse($("#importBox").value.trim());if(!o.morning||!o.evening)throw 0;bank=o;localStorage.setItem("xj_bank",JSON.stringify(o));$("#importStatus").textContent="课程已导入。返回首页即可使用。";$("#importStatus").classList.remove("hidden")}catch(e){$("#importStatus").textContent="导入失败，请确认粘贴的是完整 JSON。";$("#importStatus").classList.remove("hidden")}};$("#restoreBtn").onclick=()=>{bank=BUILTIN;localStorage.removeItem("xj_bank");$("#importStatus").textContent="已恢复内置课程。";$("#importStatus").classList.remove("hidden")};window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").classList.remove("hidden")});$("#installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$("#installBtn").classList.add("hidden")}};if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js"));
+const DEFAULT_DECK = {"version": 2, "id": "sample-2026-12-03", "title": "今晚巩固｜I like / I have / I want", "description": "8道语音题卡。先自己回答，卡住再点提示。", "skills": ["I like...", "I have...", "I want..."], "cards": [{"id": "q1", "title": "喜欢小猫", "scene": "🐱", "sceneText": "你很喜欢小猫。", "question": "What do you like?", "answer": "I like cats.", "accepted": ["I like cats."], "hints": ["I like ...", "I like c..."], "focus": "like"}, {"id": "q2", "title": "我有一本书", "scene": "📘", "sceneText": "这本书已经是你的。", "question": "What do you have?", "answer": "I have a book.", "accepted": ["I have a book."], "hints": ["I have ...", "I have a ..."], "focus": "have"}, {"id": "q3", "title": "想要一个球", "scene": "⚽", "sceneText": "商店里的球你还没有，你很想要。", "question": "What do you want?", "answer": "I want a ball.", "accepted": ["I want a ball."], "hints": ["I want ...", "I want a ..."], "focus": "want"}, {"id": "q4", "title": "我有一个苹果", "scene": "🍎", "sceneText": "苹果已经在你手里。", "question": "What do you have?", "answer": "I have an apple.", "accepted": ["I have an apple."], "hints": ["I have ...", "I have an ..."], "focus": "have"}, {"id": "q5", "title": "喜欢小狗", "scene": "🐶", "sceneText": "你很喜欢小狗。", "question": "What do you like?", "answer": "I like dogs.", "accepted": ["I like dogs."], "hints": ["I like ...", "I like d..."], "focus": "like"}, {"id": "q6", "title": "想要小熊", "scene": "🧸", "sceneText": "玩具店里有一只小熊，你很想要。", "question": "What do you want?", "answer": "I want a teddy bear.", "accepted": ["I want a teddy bear."], "hints": ["I want ...", "I want a ..."], "focus": "want"}, {"id": "q7", "title": "礼貌回应", "scene": "🎁", "sceneText": "老师把东西递给你。", "question": "Here you are.", "answer": "Thank you.", "accepted": ["Thank you.", "Thanks."], "hints": ["Thank ...", "Thank y..."], "focus": "polite"}, {"id": "q8", "title": "最后挑战", "scene": "📖", "sceneText": "不看中文提示，听问题直接回答。", "question": "What do you have?", "answer": "I have a book.", "accepted": ["I have a book."], "hints": ["I have ...", "I have a ..."], "focus": "have"}]};
+const $=s=>document.querySelector(s);
+let deck=JSON.parse(localStorage.getItem("xj_v2_deck")||"null")||DEFAULT_DECK;
+let idx=0, listening=false, recognition=null, transcript="", hintCount=0, revealed=false;
+let results=JSON.parse(localStorage.getItem("xj_v2_results")||"{}"), deferredInstall=null;
+
+function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$('#'+id).classList.add('active');window.scrollTo(0,0)}
+function clean(s){return (s||'').toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim()}
+function tokens(s){return clean(s).split(' ').filter(Boolean)}
+function speak(text,rate=.76){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate;speechSynthesis.speak(u)}
+function resultKey(card){return `${deck.id||'deck'}:${card.id}`}
+function saveResults(){localStorage.setItem('xj_v2_results',JSON.stringify(results))}
+function initHome(){
+  $('#deckTitle').textContent=deck.title||'今晚巩固';
+  $('#deckDesc').textContent=deck.description||`${deck.cards?.length||0} 道训练题`;
+  $('#skillChips').innerHTML=(deck.skills||[]).map(s=>`<span>${s}</span>`).join('');
+}
+function steps(){
+  $('#steps').innerHTML=deck.cards.map((c,i)=>{const r=results[resultKey(c)];return `<div class="step ${i===idx?'active':''} ${r?'done':''}">${r?'✓':'○'} ${c.title}</div>`}).join('')
+}
+function resetCardUI(){
+  transcript=''; hintCount=0; revealed=false; listening=false;
+  $('#voiceBtn').textContent='🎤 开始回答'; $('#voiceBtn').classList.remove('good');
+  ['heard','feedback','hint','answerBox'].forEach(id=>$('#'+id).classList.add('hidden'));
+}
+function render(autoSpeak=true){
+  const c=deck.cards[idx]; resetCardUI();
+  $('#counter').textContent=`第 ${idx+1} / ${deck.cards.length} 题`;
+  $('#cardTitle').textContent=c.title;
+  $('#bar').style.width=`${((idx+1)/deck.cards.length)*100}%`;
+  $('#scene').textContent=c.scene||'💬';
+  $('#sceneText').textContent=c.sceneText||'';
+  $('#question').textContent=c.question;
+  $('#answerText').textContent=c.answer;
+  $('#prevBtn').disabled=idx===0;
+  $('#nextBtn').textContent=idx===deck.cards.length-1?'完成训练':'下一题';
+  steps(); view('lesson');
+  if(autoSpeak)setTimeout(()=>speak(c.question,.78),250);
+}
+function levenshtein(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},()=>Array(n+1).fill(0));for(let i=0;i<=m;i++)d[i][0]=i;for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function similarity(a,b){a=clean(a);b=clean(b);if(!a&&!b)return 1;return 1-levenshtein(a,b)/Math.max(a.length,b.length,1)}
+function articleOnlyMiss(got,expected){const g=tokens(got).filter(x=>!['a','an','the'].includes(x));const e=tokens(expected).filter(x=>!['a','an','the'].includes(x));return g.join(' ')==e.join(' ') && clean(got)!==clean(expected)}
+function pluralOnlyMiss(got,expected){let g=tokens(got),e=tokens(expected);if(g.length!==e.length)return false;let dif=0;for(let i=0;i<g.length;i++){if(g[i]===e[i])continue;if(g[i]+'s'===e[i]||e[i]+'s'===g[i])dif++;else return false}return dif===1}
+function frame(s){const t=tokens(s);return t.slice(0,2).join(' ')}
+function objectWords(s){return tokens(s).filter(x=>!['i','like','have','want','a','an','the','thank','you','thanks'].includes(x))}
+function evaluate(got,c){
+  const accepted=(c.accepted&&c.accepted.length?c.accepted:[c.answer]);
+  const exact=accepted.some(a=>clean(got)===clean(a));
+  if(exact)return {level:'correct',title:'✓ 说对啦',msg:`很好，就是 ${c.answer}`};
+  const best=accepted.map(a=>({a,score:similarity(got,a)})).sort((x,y)=>y.score-x.score)[0];
+  if(!clean(got))return {level:'wrong',title:'没有听清',msg:'可以再说一次。说完以后再点“说完并判断”。'};
+  if(articleOnlyMiss(got,best.a))return {level:'close',title:'很接近',msg:`句型和主要单词都对了。再注意小词 ${tokens(best.a).find(x=>['a','an','the'].includes(x))||'a/an'}。`};
+  if(pluralOnlyMiss(got,best.a))return {level:'close',title:'很接近',msg:'主要意思对了，再注意单复数。听一遍标准答案再试一次。'};
+  const ef=frame(best.a),gf=frame(got);
+  const objE=objectWords(best.a),objG=objectWords(got);
+  const sharesObj=objE.some(x=>objG.includes(x));
+  if(ef&&gf&&ef!==gf&&sharesObj && ['i like','i have','i want'].includes(ef))return {level:'close',title:'物品说对了，句型要换一下',msg:`这一题要用 ${ef==='i like'?'I like...':ef==='i have'?'I have...':'I want...'}。再试一次。`};
+  if(best.score>=.72)return {level:'close',title:'已经很接近了',msg:'有一小部分还不一样。可以再说一次，或者点提示。'};
+  return {level:'wrong',title:'再想一想',msg:'这次和目标句差得有一点多。先点“给我一点提示”会更容易。'};
+}
+function record(c,ev){
+  const key=resultKey(c), old=results[key]||{attempts:0};
+  results[key]={title:c.title,question:c.question,answer:c.answer,transcript,attempts:(old.attempts||0)+1,outcome:ev.level,hints:Math.max(old.hints||0,hintCount),revealed:old.revealed||revealed,updated:new Date().toISOString()};
+  saveResults(); steps();
+}
+function finishAndJudge(){
+  const c=deck.cards[idx];
+  try{recognition&&recognition.stop()}catch(e){}
+  listening=false; $('#voiceBtn').textContent='🎤 再回答一次';
+  const ev=evaluate(transcript,c); record(c,ev);
+  $('#feedback').className=`feedback ${ev.level==='correct'?'good':ev.level==='close'?'close':'wrong'}`;
+  $('#feedback').innerHTML=`<strong>${ev.title}</strong>${ev.msg}`;
+  $('#feedback').classList.remove('hidden');
+  if(ev.level==='correct')speak('Great job!',.82);
+}
+function startVoice(){
+  if(listening){finishAndJudge();return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$('#feedback').className='feedback wrong';$('#feedback').innerHTML='<strong>当前浏览器不支持语音识别</strong>建议换 Chrome 再试。';$('#feedback').classList.remove('hidden');return}
+  transcript=''; listening=true;
+  $('#feedback').classList.add('hidden');
+  $('#heard').textContent='🎤 正在听……说完后点“说完并判断”';$('#heard').classList.remove('hidden');
+  $('#voiceBtn').textContent='✅ 说完并判断';$('#voiceBtn').classList.add('good');
+  try{
+    recognition=new SR(); recognition.lang='en-US'; recognition.continuous=true; recognition.interimResults=true;
+    let final='';
+    recognition.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const s=e.results[i][0].transcript;e.results[i].isFinal?final+=s+' ':live+=s+' '}transcript=(final+live).trim();$('#heard').textContent='我听到：'+(transcript||'……')};
+    recognition.onerror=e=>{$('#heard').textContent='语音识别暂时没有听清，可以再试一次。'};
+    recognition.onend=()=>{if(listening){try{recognition.start()}catch(e){}}};
+    recognition.start();
+  }catch(e){listening=false;$('#voiceBtn').textContent='🎤 开始回答'}
+}
+function showHint(){const c=deck.cards[idx],hs=c.hints||[];hintCount=Math.min(hs.length, hintCount+1);const text=hs[Math.max(0,hintCount-1)]||'先听一遍问题，再想想。';$('#hintLabel').textContent=`提示 ${Math.max(1,hintCount)} / ${Math.max(1,hs.length)}`;$('#hintText').textContent=text;$('#hint').classList.remove('hidden');if(/[A-Za-z]/.test(text))speak(text,.68)}
+function showAnswer(){const c=deck.cards[idx];revealed=true;$('#answerBox').classList.remove('hidden');speak(c.answer,.66);const key=resultKey(c),old=results[key]||{attempts:0};results[key]={...old,title:c.title,question:c.question,answer:c.answer,revealed:true,hints:Math.max(old.hints||0,hintCount),updated:new Date().toISOString()};saveResults()}
+function statusText(r){if(!r)return '未作答';if(r.revealed)return r.outcome==='correct'?'看答案后答对':'看过答案';return r.outcome==='correct'?'独立正确':r.outcome==='close'?'接近':'需继续练'}
+function parent(){
+  view('parent');
+  const rows=deck.cards.map(c=>{const r=results[resultKey(c)];return `<tr><td><b>${c.title}</b><div class="muted">${c.answer}</div></td><td>${statusText(r)}</td><td>${r?.transcript||'—'}</td></tr>`}).join('');
+  $('#rows').innerHTML=rows||'<tr><td colspan="3">还没有训练记录。</td></tr>';
+}
+function makeSummary(){
+  const lines=[`小酱晚课巩固总结｜${deck.title||''}`];
+  deck.cards.forEach(c=>{const r=results[resultKey(c)];lines.push(`${c.title}：${statusText(r)}${r?.transcript?`｜识别 ${r.transcript}`:''}${r?.attempts?`｜尝试 ${r.attempts} 次`:''}${r?.hints?`｜提示 ${r.hints} 次`:''}`)});
+  return lines.join('\n')
+}
+function validateDeck(o){return o&&Array.isArray(o.cards)&&o.cards.length>0&&o.cards.every(c=>c.id&&c.title&&c.question&&c.answer)}
+function convertOld(o){if(o?.evening?.tasks){return {version:2,id:'import-'+Date.now(),title:o.evening.title||'今晚巩固',description:'从旧课程格式自动转换',skills:[],cards:o.evening.tasks.map((t,i)=>({id:t.id||'q'+(i+1),title:t.title||`第${i+1}题`,scene:t.scene||(t.items?.[0]?.e)||'💬',sceneText:/[一-龥]/.test(t.prompt||'')?t.prompt:'',question:/[一-龥]/.test(t.prompt||'')?(t.question||'Please answer in English.'):(t.prompt||'Please answer.'),answer:t.target||(t.frame?`${t.frame} ${t.items?.[0]?.a||''} ${t.items?.[0]?.w||''}`.replace(/\s+/g,' ').trim()+'.':''),accepted:t.target?[t.target]:[],hints:t.hints||[],focus:t.skill||''})).filter(c=>c.answer)}}return null}
+
+$('#startBtn').onclick=()=>{idx=0;render(true)};
+$('#questionAudioBtn').onclick=()=>speak(deck.cards[idx].question,.78);
+$('#answerAudioBtn').onclick=()=>speak(deck.cards[idx].answer,.66);
+$('#voiceBtn').onclick=startVoice;
+$('#hintBtn').onclick=showHint;
+$('#answerBtn').onclick=showAnswer;
+$('#prevBtn').onclick=()=>{if(idx>0){idx--;render(false)}};
+$('#nextBtn').onclick=()=>{if(idx<deck.cards.length-1){idx++;render(true)}else parent()};
+$('#parentBtn').onclick=parent;$('#homeBtn').onclick=()=>{initHome();view('home')};
+$('#copyBtn').onclick=async()=>{const t=makeSummary();try{await navigator.clipboard.writeText(t);alert('课后总结已复制，回到 ChatGPT 粘贴即可。')}catch(e){prompt('请复制下面内容',t)}};
+$('#clearResultsBtn').onclick=()=>{if(confirm('只清空当前这组题的训练记录吗？')){deck.cards.forEach(c=>delete results[resultKey(c)]);saveResults();parent()}};
+$('#importBtn').onclick=()=>{try{let o=JSON.parse($('#importBox').value.trim());if(!validateDeck(o))o=convertOld(o);if(!validateDeck(o))throw new Error('format');deck=o;localStorage.setItem('xj_v2_deck',JSON.stringify(deck));idx=0;initHome();$('#importStatus').textContent=`已导入：${deck.title}（${deck.cards.length}题）。返回首页即可开始。`;$('#importStatus').classList.remove('hidden')}catch(e){$('#importStatus').textContent='导入失败。请确认粘贴的是完整的 Pad 巩固题 JSON。';$('#importStatus').classList.remove('hidden')}};
+$('#restoreBtn').onclick=()=>{deck=DEFAULT_DECK;localStorage.removeItem('xj_v2_deck');initHome();$('#importStatus').textContent='已恢复示例题库。';$('#importStatus').classList.remove('hidden')};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('#installBtn').classList.remove('hidden')});
+$('#installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;$('#installBtn').classList.add('hidden')}};
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js?v=2'));
+initHome();

@@ -1,1 +1,96 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#F6F7F3"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><title>小酱英语小课堂</title></head><body><header><div class="brand"><img src="assets/icon-192.png"><div><b>小酱英语小课堂</b><small>Pad互动平台 v1</small></div></div><div><button id="installBtn" class="btn ghost hidden">安装到桌面</button><button id="parentBtn" class="btn ghost">家长中心</button></div></header><main><section id="home" class="view active"><div class="homegrid"><div class="card hero"><span class="eyebrow">今天怎么学</span><h1>小酱，准备好了吗？</h1><p>早课以连续对话为主，晚课加入情景卡片、图片选择和角色游戏。</p><div class="modes"><button class="mode" data-mode="morning">🌞<span><b>开始早课</b><small>连续对话 · 约5分钟</small></span></button><button class="mode" data-mode="evening">🌙<span><b>开始晚课</b><small>情景互动 · 约12–15分钟</small></span></button></div><div class="chips"><span>I like...</span><span>I have...</span><span>I want...</span></div></div><div class="card side"><span class="eyebrow">近期重点</span><h2>今天重点巩固</h2><div class="skill"><b>I like...</b><em>较稳定</em></div><div class="skill"><b>I have...</b><em class="practice">继续巩固</em></div><div class="skill"><b>I want...</b><em class="practice">继续巩固</em></div><div class="tip">晚课优先用情景卡片。早课用连续对话，不刷卡片。</div></div></div></section><section id="lesson" class="view"><div class="layout"><aside class="card rail"><span class="eyebrow">课程进度</span><div id="steps"></div></aside><section class="card classroom"><div class="head"><div><span id="modeLabel" class="eyebrow"></span><h2 id="taskTitle"></h2></div><div class="progress"><i id="bar"></i></div></div><div class="teacher"><div class="avatar">👩🏻‍🏫</div><div class="grow"><b id="prompt"></b><span id="sub"></span></div><button id="listenBtn" class="btn ghost">🔊 再听一次</button></div><div id="work" class="work"></div><div id="hint" class="hint hidden"><small id="hintLevel"></small><strong id="hintText"></strong></div><div id="heard" class="heard hidden"></div><div id="feedback" class="feedback hidden"></div><div class="voice"><button id="speakBtn" class="btn primary big">🎤 我要回答</button><button id="doneBtn" class="btn good big" disabled>✅ 我说完了</button><button id="hintBtn" class="btn ghost big">💡 提示</button></div><div class="nav"><button id="prevBtn" class="btn ghost">上一步</button><button id="nextBtn" class="btn primary">下一步</button></div></section></div></section><section id="parent" class="view"><div class="card parent"><span class="eyebrow">家长中心</span><h1>学习记录与课程同步</h1><div class="parentgrid"><div><h2>最近学习情况</h2><table><thead><tr><th>内容</th><th>状态</th><th>尝试</th></tr></thead><tbody id="rows"></tbody></table><button id="copyBtn" class="btn primary">复制课后总结</button></div><div><h2>从 ChatGPT 导入课程</h2><p>以后我在聊天里生成“课程导入包”，复制 JSON 粘贴到这里。</p><textarea id="importBox" placeholder="在这里粘贴课程 JSON"></textarea><div class="actions"><button id="importBtn" class="btn primary">导入课程</button><button id="restoreBtn" class="btn ghost">恢复内置课程</button></div><div id="importStatus" class="tip hidden"></div></div></div><div class="actions"><button id="homeBtn" class="btn ghost">返回首页</button></div></div></section></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#F6F7F3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=2">
+<title>小酱英语巩固训练</title>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="assets/icon-192.png" alt=""><div><b>小酱英语巩固训练</b><small>晚课训练平台 v2</small></div></div>
+  <div class="top-actions"><button id="installBtn" class="btn ghost hidden">安装到桌面</button><button id="parentBtn" class="btn ghost">家长中心</button></div>
+</header>
+<main>
+<section id="home" class="view active">
+  <div class="homegrid">
+    <div class="card hero">
+      <span class="eyebrow">今晚巩固</span>
+      <h1 id="deckTitle">小酱，来做几道小练习吧</h1>
+      <p id="deckDesc">先在 ChatGPT 里学新内容，初步掌握后再到这里做语音题卡。</p>
+      <div class="home-actions"><button id="startBtn" class="btn primary giant">🌙 开始今晚巩固</button></div>
+      <div id="skillChips" class="chips"></div>
+    </div>
+    <div class="card side">
+      <span class="eyebrow">怎么用</span>
+      <h2>网页只负责练习</h2>
+      <div class="how"><b>① 听问题</b><span>每题只出现一个场景和一句英文问题</span></div>
+      <div class="how"><b>② 自己回答</b><span>点麦克风后说英语，再点“说完并判断”</span></div>
+      <div class="how"><b>③ 卡住再提示</b><span>先给小提示，最后才看完整答案</span></div>
+      <div class="tip">早课和晚课的新知识教学仍然在 ChatGPT 语音里完成。</div>
+    </div>
+  </div>
+</section>
+
+<section id="lesson" class="view">
+  <div class="lesson-shell">
+    <aside class="card rail">
+      <span class="eyebrow">训练进度</span>
+      <div id="steps"></div>
+    </aside>
+    <section class="card classroom">
+      <div class="head">
+        <div><span id="counter" class="eyebrow"></span><h2 id="cardTitle"></h2></div>
+        <div class="progress"><i id="bar"></i></div>
+      </div>
+
+      <div class="scene-wrap"><div id="scene" class="scene"></div><div id="sceneText" class="scene-text"></div></div>
+
+      <div class="question-box">
+        <small>老师问</small>
+        <strong id="question"></strong>
+        <button id="questionAudioBtn" class="btn ghost">🔊 听问题</button>
+      </div>
+
+      <div id="heard" class="heard hidden"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <div id="hint" class="hint hidden"><small id="hintLabel"></small><strong id="hintText"></strong></div>
+      <div id="answerBox" class="answer hidden"><small>标准答案</small><strong id="answerText"></strong><button id="answerAudioBtn" class="btn ghost">🔊 听标准答案</button></div>
+
+      <div class="voice-row">
+        <button id="voiceBtn" class="btn primary big">🎤 开始回答</button>
+        <button id="hintBtn" class="btn ghost big">💡 给我一点提示</button>
+        <button id="answerBtn" class="btn ghost big">👀 看答案</button>
+      </div>
+
+      <div class="nav"><button id="prevBtn" class="btn ghost">上一题</button><button id="nextBtn" class="btn primary">下一题</button></div>
+    </section>
+  </div>
+</section>
+
+<section id="parent" class="view">
+  <div class="card parent">
+    <span class="eyebrow">家长中心</span>
+    <h1>今天题库与训练记录</h1>
+    <div class="parentgrid">
+      <div>
+        <h2>本组训练记录</h2>
+        <table><thead><tr><th>题目</th><th>结果</th><th>识别</th></tr></thead><tbody id="rows"></tbody></table>
+        <div class="actions"><button id="copyBtn" class="btn primary">复制课后总结</button><button id="clearResultsBtn" class="btn ghost">清空本组记录</button></div>
+      </div>
+      <div>
+        <h2>导入今晚的新题库</h2>
+        <p>以后在 ChatGPT 里说“生成今晚 Pad 巩固题”，复制完整 JSON 粘贴到这里即可。</p>
+        <textarea id="importBox" placeholder="在这里粘贴题库 JSON"></textarea>
+        <div class="actions"><button id="importBtn" class="btn primary">导入今天训练</button><button id="restoreBtn" class="btn ghost">恢复示例题库</button></div>
+        <div id="importStatus" class="tip hidden"></div>
+      </div>
+    </div>
+    <div class="actions"><button id="homeBtn" class="btn ghost">返回首页</button></div>
+  </div>
+</section>
+</main>
+<script src="app.js?v=2"></script>
+</body></html>

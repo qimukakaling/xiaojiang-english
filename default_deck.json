@@ -1,0 +1,142 @@
+{
+  "version": 2,
+  "id": "sample-2026-12-03",
+  "title": "今晚巩固｜I like / I have / I want",
+  "description": "8道语音题卡。先自己回答，卡住再点提示。",
+  "skills": [
+    "I like...",
+    "I have...",
+    "I want..."
+  ],
+  "cards": [
+    {
+      "id": "q1",
+      "title": "喜欢小猫",
+      "scene": "🐱",
+      "sceneText": "你很喜欢小猫。",
+      "question": "What do you like?",
+      "answer": "I like cats.",
+      "accepted": [
+        "I like cats."
+      ],
+      "hints": [
+        "I like ...",
+        "I like c..."
+      ],
+      "focus": "like"
+    },
+    {
+      "id": "q2",
+      "title": "我有一本书",
+      "scene": "📘",
+      "sceneText": "这本书已经是你的。",
+      "question": "What do you have?",
+      "answer": "I have a book.",
+      "accepted": [
+        "I have a book."
+      ],
+      "hints": [
+        "I have ...",
+        "I have a ..."
+      ],
+      "focus": "have"
+    },
+    {
+      "id": "q3",
+      "title": "想要一个球",
+      "scene": "⚽",
+      "sceneText": "商店里的球你还没有，你很想要。",
+      "question": "What do you want?",
+      "answer": "I want a ball.",
+      "accepted": [
+        "I want a ball."
+      ],
+      "hints": [
+        "I want ...",
+        "I want a ..."
+      ],
+      "focus": "want"
+    },
+    {
+      "id": "q4",
+      "title": "我有一个苹果",
+      "scene": "🍎",
+      "sceneText": "苹果已经在你手里。",
+      "question": "What do you have?",
+      "answer": "I have an apple.",
+      "accepted": [
+        "I have an apple."
+      ],
+      "hints": [
+        "I have ...",
+        "I have an ..."
+      ],
+      "focus": "have"
+    },
+    {
+      "id": "q5",
+      "title": "喜欢小狗",
+      "scene": "🐶",
+      "sceneText": "你很喜欢小狗。",
+      "question": "What do you like?",
+      "answer": "I like dogs.",
+      "accepted": [
+        "I like dogs."
+      ],
+      "hints": [
+        "I like ...",
+        "I like d..."
+      ],
+      "focus": "like"
+    },
+    {
+      "id": "q6",
+      "title": "想要小熊",
+      "scene": "🧸",
+      "sceneText": "玩具店里有一只小熊，你很想要。",
+      "question": "What do you want?",
+      "answer": "I want a teddy bear.",
+      "accepted": [
+        "I want a teddy bear."
+      ],
+      "hints": [
+        "I want ...",
+        "I want a ..."
+      ],
+      "focus": "want"
+    },
+    {
+      "id": "q7",
+      "title": "礼貌回应",
+      "scene": "🎁",
+      "sceneText": "老师把东西递给你。",
+      "question": "Here you are.",
+      "answer": "Thank you.",
+      "accepted": [
+        "Thank you.",
+        "Thanks."
+      ],
+      "hints": [
+        "Thank ...",
+        "Thank y..."
+      ],
+      "focus": "polite"
+    },
+    {
+      "id": "q8",
+      "title": "最后挑战",
+      "scene": "📖",
+      "sceneText": "不看中文提示，听问题直接回答。",
+      "question": "What do you have?",
+      "answer": "I have a book.",
+      "accepted": [
+        "I have a book."
+      ],
+      "hints": [
+        "I have ...",
+        "I have a ..."
+      ],
+      "focus": "have"
+    }
+  ]
+}

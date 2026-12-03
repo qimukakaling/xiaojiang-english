@@ -1,11 +1,11 @@
 {
-  "name": "小酱英语小课堂",
+  "name": "小酱英语巩固训练",
   "short_name": "小酱英语",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "landscape",
   "background_color": "#F6F7F3",
   "theme_color": "#F6F7F3",
+  "lang": "zh-CN",
   "icons": [
     {
       "src": "assets/icon-192.png",
