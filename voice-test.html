@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小酱英语 · 英文声音测试</title>
+<style>
+:root{--bg:#f6f7f3;--card:#fff;--ink:#273238;--muted:#6c777d;--line:#e3e8e4;--brand:#456b5a;--brandbg:#e4eee8;--shadow:0 14px 36px rgba(45,61,52,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:920px;margin:0 auto;padding:28px 18px 50px}.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:var(--shadow);margin-bottom:18px}
+h1{margin:0 0 8px;font-size:28px}p{color:var(--muted);line-height:1.65}.status{padding:13px 15px;background:#f2f6f3;border-radius:14px;margin-top:14px;color:#52635a}
+.controls{display:grid;grid-template-columns:1fr auto auto;gap:10px;margin-top:16px}input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 13px;font-size:16px}
+button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer}.primary{background:var(--brand);color:white}.ghost{background:#eef2ef;color:#3f5147}
+.voice-list{display:grid;gap:12px}.voice{border:1px solid var(--line);border-radius:16px;padding:15px;display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.voice .name{font-weight:850;font-size:16px}.voice .meta{font-size:13px;color:var(--muted);margin-top:4px}.voice.recommended{border-color:#b8cfc2;background:#fbfdfb}
+.badge{display:inline-block;background:var(--brandbg);color:#365847;border-radius:999px;padding:3px 8px;font-size:12px;margin-left:8px}.empty{padding:20px;text-align:center;color:var(--muted)}.small{font-size:13px;color:var(--muted)}
+@media(max-width:640px){.controls{grid-template-columns:1fr 1fr}.controls input{grid-column:1/-1}.voice{grid-template-columns:1fr}.voice button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<section class="card">
+<h1>英文声音测试</h1>
+<p>这个页面只测试当前浏览器真正暴露给网页的英文声音。系统设置里有的声音，如果这里没有列出来，网页按钮就无法直接使用。</p>
+<div class="controls">
+<input id="text" value="What do you like? I like cats.">
+<button id="refresh" class="ghost">重新读取</button>
+<button id="stop" class="ghost">停止播放</button>
+</div>
+<div id="status" class="status">正在读取浏览器声音列表……</div>
+<p class="small">建议在 Chrome 和系统自带浏览器里分别打开同一个测试页，对比两边能看到的声音数量。</p>
+</section>
+<section class="card">
+<h2>英文声音列表</h2>
+<div id="list" class="voice-list"></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+function scoreVoice(v){
+ const name=(v.name||'').toLowerCase(),lang=(v.lang||'').toLowerCase();
+ let s=0;
+ if(lang==='en-us')s+=30; else if(lang.startsWith('en-us'))s+=25; else if(lang.startsWith('en'))s+=15;
+ if(/google/.test(name))s+=80;
+ if(/natural|neural|premium|enhanced/.test(name))s+=100;
+ if(/microsoft/.test(name))s+=60;
+ if(/samantha|aria|jenny|ava|sonia|serena|allison|victoria|karen|moira/.test(name))s+=45;
+ if(v.default)s+=5;
+ return s;
+}
+function speak(v){
+ if(!('speechSynthesis'in window)){alert('当前浏览器不支持网页语音合成。');return;}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance($('#text').value||'What do you like?');
+ u.voice=v;u.lang=v.lang||'en-US';u.rate=.95;u.pitch=1;u.volume=1;
+ speechSynthesis.speak(u);
+}
+function render(){
+ const all=speechSynthesis.getVoices()||[];
+ const voices=all.filter(v=>(v.lang||'').toLowerCase().startsWith('en')).sort((a,b)=>scoreVoice(b)-scoreVoice(a));
+ const list=$('#list');list.innerHTML='';
+ if(!voices.length){
+  list.innerHTML='<div class="empty">当前浏览器没有向网页提供任何英文 voice。</div>';
+  $('#status').textContent=`浏览器共返回 ${all.length} 个声音，但英文声音为 0 个。`;return;
+ }
+ $('#status').textContent=`当前浏览器共返回 ${all.length} 个声音，其中英文 voice 有 ${voices.length} 个。`;
+ voices.forEach((v,i)=>{
+  const row=document.createElement('div');row.className='voice'+(i===0?' recommended':'');
+  const left=document.createElement('div');
+  const title=document.createElement('div');title.className='name';title.textContent=v.name||'(未命名声音)';
+  if(i===0){const badge=document.createElement('span');badge.className='badge';badge.textContent='优先试听';title.appendChild(badge);}
+  const meta=document.createElement('div');meta.className='meta';
+  meta.textContent=`语言：${v.lang||'未知'} · ${v.localService?'本地声音':'网络/浏览器声音'}${v.default?' · 默认':''}`;
+  left.appendChild(title);left.appendChild(meta);
+  const btn=document.createElement('button');btn.className='primary';btn.textContent='试听';btn.onclick=()=>speak(v);
+  row.appendChild(left);row.appendChild(btn);list.appendChild(row);
+ });
+}
+function loadVoicesRobustly(){
+ render();let tries=0;
+ const timer=setInterval(()=>{tries++;render();if((speechSynthesis.getVoices()||[]).length||tries>=12)clearInterval(timer);},500);
+}
+$('#refresh').onclick=loadVoicesRobustly;
+$('#stop').onclick=()=>speechSynthesis.cancel();
+if('speechSynthesis'in window){
+ speechSynthesis.onvoiceschanged=render;loadVoicesRobustly();
+}else{
+ $('#status').textContent='当前浏览器不支持 speechSynthesis。';
+ $('#list').innerHTML='<div class="empty">无法测试。</div>';
+}
+</script>
+</body>
+</html>
